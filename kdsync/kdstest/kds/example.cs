@@ -1070,7 +1070,7 @@ namespace Kds
 			emptyList_.Init(() => UpdateChanged(0x01L << 11));
 			enumList_ = new Kdsync.Repeated<ItemType>();
 			enumList_.Init(() => UpdateChanged(0x01L << 12));
-			itemList_ = new Kdsync.Repeated<ItemData>();
+			itemList_ = new Kdsync.RepeatedMessage<ItemData>();
 			itemList_.Init(() => UpdateChanged(0x01L << 13));
 		}
 
@@ -1123,8 +1123,8 @@ namespace Kds
 		public Kdsync.Repeated<ItemType> EnumList => enumList_;
 
 		private static readonly Kdsync.FieldCodec<ItemData> _list_itemList__codec = Kdsync.FieldCodec.ForMessage<ItemData>();
-		private Kdsync.Repeated<ItemData> itemList_;
-		public Kdsync.Repeated<ItemData> ItemList => itemList_;
+		private Kdsync.RepeatedMessage<ItemData> itemList_;
+		public Kdsync.RepeatedMessage<ItemData> ItemList => itemList_;
 
 		private long _changed;
 
@@ -1623,7 +1623,7 @@ namespace Kds
 			stringEmptyMap_.Init(() => UpdateChanged(0x01L << 12));
 			int32ItemTypeMap_ = new Kdsync.Map<int, ItemType>();
 			int32ItemTypeMap_.Init(() => UpdateChanged(0x01L << 13));
-			int64ItemDataMap_ = new Kdsync.Map<long, ItemData>();
+			int64ItemDataMap_ = new Kdsync.MapMessage<long, ItemData>();
 			int64ItemDataMap_.Init(() => UpdateChanged(0x01L << 14));
 		}
 
@@ -1675,9 +1675,9 @@ namespace Kds
 		private Kdsync.Map<int, ItemType> int32ItemTypeMap_;
 		public Kdsync.Map<int, ItemType> Int32ItemTypeMap => int32ItemTypeMap_;
 
-		private static readonly Kdsync.Map<long, ItemData>.Codec _map_int64ItemDataMap__codec = new Kdsync.Map<long, ItemData>.Codec(Kdsync.FieldCodec.ForLongKey(), Kdsync.FieldCodec.ForMessage<ItemData>());
-		private Kdsync.Map<long, ItemData> int64ItemDataMap_;
-		public Kdsync.Map<long, ItemData> Int64ItemDataMap => int64ItemDataMap_;
+		private static readonly Kdsync.MapMessage<long, ItemData>.Codec _map_int64ItemDataMap__codec = new Kdsync.MapMessage<long, ItemData>.Codec(Kdsync.FieldCodec.ForLongKey(), Kdsync.FieldCodec.ForMessage<ItemData>());
+		private Kdsync.MapMessage<long, ItemData> int64ItemDataMap_;
+		public Kdsync.MapMessage<long, ItemData> Int64ItemDataMap => int64ItemDataMap_;
 
 		private long _changed;
 

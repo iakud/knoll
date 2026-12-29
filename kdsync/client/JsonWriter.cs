@@ -408,7 +408,19 @@ namespace Kdsync
             value.Write(this);
         }
 
+        public void WriteRepeated<T>(string name, RepeatedMessage<T> value) where T : class, IMessage
+        {
+            WriteName(name);
+            value.Write(this);
+        }
+
         public void WriteMap<TKey, TValue>(string name, Map<TKey, TValue> value)
+        {
+            WriteName(name);
+            value.Write(this);
+        }
+
+        public void WriteMap<TKey, TValue>(string name, MapMessage<TKey, TValue> value) where TValue : class, IMessage
         {
             WriteName(name);
             value.Write(this);

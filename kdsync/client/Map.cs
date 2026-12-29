@@ -180,8 +180,6 @@ namespace Kdsync
 
         private static readonly EqualityComparer<TKey> KeyEqualityComparer = EqualityComparers.GetEqualityComparer<TKey>();
 
-        private static readonly bool IsMessageValue = typeof(IMessage).IsAssignableFrom(typeof(TValue));
-
         private readonly Dictionary<TKey, LinkedListNode<KeyValuePair<TKey, TValue>>> map = new Dictionary<TKey, LinkedListNode<KeyValuePair<TKey, TValue>>>(KeyEqualityComparer);
 
         private readonly LinkedList<KeyValuePair<TKey, TValue>> list = new LinkedList<KeyValuePair<TKey, TValue>>();
@@ -222,27 +220,9 @@ namespace Kdsync
                     if (ValueEqualityComparer.Equals(value3.Value.Value, value))
                         return;
 
-                    if (IsMessageValue)
-                    {
-                        if (value != null && ((IMessage)(object)value).CheckChangedParent())
-                            throw new InvalidOperationException("the component should be removed from its original place first");
-                        if (value3.Value.Value != null)
-                            ((IMessage)(object)value3.Value.Value).ClearChangedParent();
-                        if (value != null)
-                            ((IMessage)(object)value).SetChangedParent(() => UpdatedChanged(key));
-                    }
-
                     value3.Value = value2;
                     UpdatedChanged(key);
                     return;
-                }
-
-                if (IsMessageValue)
-                {
-                    if (value != null && ((IMessage)(object)value).CheckChangedParent())
-                        throw new InvalidOperationException("the component should be removed from its original place first");
-                    if (value != null)
-                        ((IMessage)(object)value).SetChangedParent(() => UpdatedChanged(key));
                 }
 
                 value3 = list.AddLast(value2);
@@ -318,12 +298,6 @@ namespace Kdsync
             Preconditions.CheckNotNullUnconstrained(key, "key");
             if (map.TryGetValue(key, out var value))
             {
-                if (IsMessageValue)
-                {
-                    if (value.Value.Value != null)
-                        ((IMessage)(object)value.Value.Value).ClearChangedParent();
-                }
-
                 map.Remove(key);
                 value.List.Remove(value);
                 DeletedChanged(key);
@@ -383,15 +357,6 @@ namespace Kdsync
             if (list.Count == 0)
                 return;
 
-            if (IsMessageValue)
-            {
-                foreach (var kvp in list)
-                {
-                    if (kvp.Value != null)
-                        ((IMessage)(object)kvp.Value).ClearChangedParent();
-                }
-            }
-
             list.Clear();
             map.Clear();
             ClearedChanged();
@@ -421,12 +386,6 @@ namespace Kdsync
 
             if (map.TryGetValue(item.Key, out var value) && EqualityComparer<TValue>.Default.Equals(item.Value, value.Value.Value))
             {
-                if (IsMessageValue)
-                {
-                    if (value.Value.Value != null)
-                        ((IMessage)(object)value.Value.Value).ClearChangedParent();
-                }
-
                 map.Remove(item.Key);
                 value.List.Remove(value);
                 DeletedChanged(item.Key);
@@ -570,14 +529,7 @@ namespace Kdsync
                 ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
                 keyCodec.ValueWriter(ref ctx, kvp.Key);
                 ctx.WriteTag(ValueFieldNumber, valueCodec.WireType);
-                if (IsMessageValue)
-                {
-                    ctx.WriteMessageChange((IMessage)(object)kvp.Value);
-                }
-                else
-                {
-                    valueCodec.ValueWriter(ref ctx, kvp.Value);
-                }
+                valueCodec.ValueWriter(ref ctx, kvp.Value);
             }
         }
 
@@ -612,9 +564,7 @@ namespace Kdsync
 
         private int CalculateChangeEntrySize(KeyValuePair<TKey, TValue> kvp, FieldCodec<TKey> keyCodec, FieldCodec<TValue> valueCodec)
         {
-            int valueSize = IsMessageValue
-                ? WriteComputeSize.ComputeMessageChangeSize((IMessage)(object)kvp.Value)
-                : valueCodec.ValueSizeCalculator(kvp.Value);
+            int valueSize = valueCodec.ValueSizeCalculator(kvp.Value);
             return WriteComputeSize.ComputeTagSize(KeyFieldNumber) + keyCodec.ValueSizeCalculator(kvp.Key)
                  + WriteComputeSize.ComputeTagSize(ValueFieldNumber) + valueSize;
         }
@@ -673,14 +623,7 @@ namespace Kdsync
             foreach (ref ValueTuple<int, int> entry in entries.ToArray().AsSpan())
             {
                 ParseContext.Initialize(ctx.buffer.Slice(entry.Item1, entry.Item2), out var entryCtx);
-                if (IsMessageValue)
-                {
-                    MergeMessageEntriesFrom(ref entryCtx, codec);
-                }
-                else
-                {
-                    MergeEntriesFrom(ref entryCtx, codec);
-                }
+                MergeEntriesFrom(ref entryCtx, codec);
             }
 
             ctx.CheckReadEndOfStreamTag();
@@ -691,47 +634,6 @@ namespace Kdsync
 
             ctx.state.recursionDepth--;
             ctx.PopLimit(oldLimit);
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void MergeMessageEntriesFrom(ref ParseContext ctx, Codec codec)
-        {
-            TKey key = codec.KeyCodec.DefaultValue;
-            ReadOnlySpan<byte> valSpan = ParsingPrimitivesMessages.ZeroLengthMessageStreamData;
-            uint tag;
-            while ((tag = ctx.ReadTag()) != 0)
-            {
-                int num = WireFormat.GetTagFieldNumber(tag);
-                if (num == KeyFieldNumber)
-                {
-                    key = codec.KeyCodec.Read(ref ctx);
-                }
-                else if (num == ValueFieldNumber)
-                {
-                    valSpan = ctx.buffer.Slice(ctx.state.bufferPos);
-                    ctx.SkipLastField();
-                }
-                else
-                {
-                    ctx.SkipLastField();
-                }
-            }
-
-            ParseContext.Initialize(valSpan, out var valueCtx);
-            if (TryGetValue(key, out var value))
-            {
-                codec.ValueCodec.ValueMerger(ref valueCtx, ref value);
-            }
-            else
-            {
-                this[key] = codec.ValueCodec.Read(ref valueCtx);
-            }
-
-            ctx.CheckReadEndOfStreamTag();
-            if (!ctx.ReachedLimit)
-            {
-                throw InvalidException.TruncatedMessage();
-            }
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -802,15 +704,6 @@ namespace Kdsync
             if (!_clear && _deletes.Count == 0 && _updates.Count == 0)
                 return;
 
-            if (IsMessageValue)
-            {
-                foreach (var key in _updates.ToArray())
-                {
-                    if (TryGetValue(key, out var value) && value != null)
-                        ((IMessage)(object)value).RaiseChanged();
-                }
-            }
-
             OnChanged?.Invoke(this, new ChangedEvent(_clear, _deletes, _updates));
         }
 
@@ -818,15 +711,6 @@ namespace Kdsync
         {
             if (!_clear && _deletes.Count == 0 && _updates.Count == 0)
                 return;
-
-            if (IsMessageValue)
-            {
-                foreach (var key in _updates.ToArray())
-                {
-                    if (TryGetValue(key, out var value) && value != null)
-                        ((IMessage)(object)value).ClearChanged();
-                }
-            }
 
             _clear = false;
             _deletes.Clear();
@@ -846,15 +730,7 @@ namespace Kdsync
             var valueType = typeof(TValue);
 
             writer.WriteStartObject();
-            if (IsMessageValue)
-            {
-                foreach (var kvp in GetSortedListCopy(list))
-                {
-                    nameWriter(writer, kvp.Key);
-                    writer.WriteValue((IMessage)kvp.Value!);
-                }
-            }
-            else if (valueType.IsEnum)
+            if (valueType.IsEnum)
             {
                 foreach (var kvp in GetSortedListCopy(list))
                 {

@@ -14,8 +14,6 @@ namespace Kdsync
 
         private static readonly EqualityComparer<T> EqualityComparer = EqualityComparers.GetEqualityComparer<T>();
 
-        private static readonly bool IsMessage = typeof(IMessage).IsAssignableFrom(typeof(T));
-
         private static readonly T[] EmptyArray = new T[0];
 
         private const int MinArraySize = 8;
@@ -76,15 +74,6 @@ namespace Kdsync
                 if (EqualityComparer.Equals(item, value))
                     return;
 
-                if (IsMessage)
-                {
-                    if (value != null && ((IMessage)(object)value).CheckChangedParent())
-                        throw new InvalidOperationException("the component should be removed from its original place first");
-                    if (item != null)
-                        ((IMessage)(object)item).ClearChangedParent();
-                    if (value != null)
-                        ((IMessage)(object)value).SetChangedParent(UpdateChanged);
-                }
                 array[index] = value;
                 UpdateChanged();
             }
@@ -176,16 +165,6 @@ namespace Kdsync
             if (!_changed)
                 return;
 
-            if (IsMessage)
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    var item = array[i];
-                    if (item != null)
-                        ((IMessage)(object)item).RaiseChanged();
-                }
-            }
-
             OnChanged?.Invoke(this, new ChangedEvent());
         }
 
@@ -193,16 +172,6 @@ namespace Kdsync
         {
             if (!_changed)
                 return;
-
-            if (IsMessage)
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    var item = array[i];
-                    if (item != null)
-                        ((IMessage)(object)item).ClearChanged();
-                }
-            }
 
             _changed = false;
         }
@@ -229,13 +198,8 @@ namespace Kdsync
 
         public void Add(T item)
         {
-            if (IsMessage && item != null && ((IMessage)(object)item).CheckChangedParent())
-                throw new InvalidOperationException("the component should be removed from its original place first");
-
             EnsureSize(count + 1);
             array[count++] = item;
-            if (IsMessage && item != null)
-                ((IMessage)(object)item).SetChangedParent(UpdateChanged);
             UpdateChanged();
         }
 
@@ -243,16 +207,6 @@ namespace Kdsync
         {
             if (count == 0)
                 return;
-
-            if (IsMessage)
-            {
-                for (int i = 0; i < count; i++)
-                {
-                    var item = array[i];
-                    if (item != null)
-                        ((IMessage)(object)item).ClearChangedParent();
-                }
-            }
 
             Array.Clear(array, 0, count);
             count = 0;
@@ -275,13 +229,6 @@ namespace Kdsync
             if (num == -1)
                 return false;
 
-            if (IsMessage)
-            {
-                item = array[num];
-                if (item != null)
-                    ((IMessage)(object)item).ClearChangedParent();
-            }
-
             Array.Copy(array, num + 1, array, num, count - num - 1);
             count--;
             array[count] = default(T);
@@ -295,22 +242,6 @@ namespace Kdsync
             Preconditions.CheckNotNull(values, "values");
             if (values is Repeated<T> repeatedField)
             {
-                if (IsMessage)
-                {
-                    for (var i = 0; i < repeatedField.count; i++)
-                    {
-                        var item = repeatedField[i];
-                        if (item != null && ((IMessage)(object)item).CheckChangedParent())
-                            throw new InvalidOperationException("the component should be removed from its original place first");
-                    }
-                    for (var i = 0; i < repeatedField.count; i++)
-                    {
-                        var item = repeatedField[i];
-                        if (item != null)
-                            ((IMessage)(object)item).SetChangedParent(UpdateChanged);
-                    }
-                }
-
                 EnsureSize(count + repeatedField.count);
                 Array.Copy(repeatedField.array, 0, array, count, repeatedField.count);
                 count += repeatedField.count;
@@ -328,20 +259,6 @@ namespace Kdsync
                         {
                             throw new ArgumentException("Sequence contained null element", "values");
                         }
-                    }
-                }
-
-                if (IsMessage)
-                {
-                    foreach (var item in collection)
-                    {
-                        if (item != null && ((IMessage)(object)item).CheckChangedParent())
-                            throw new InvalidOperationException("the component should be removed from its original place first");
-                    }
-                    foreach (var item in collection)
-                    {
-                        if (item != null)
-                            ((IMessage)(object)item).SetChangedParent(UpdateChanged);
                     }
                 }
 
@@ -372,20 +289,6 @@ namespace Kdsync
                     {
                         throw new ArgumentException("ReadOnlySpan contained null element", "source");
                     }
-                }
-            }
-
-            if (IsMessage)
-            {
-                foreach (var item in source)
-                {
-                    if (item != null && ((IMessage)(object)item).CheckChangedParent())
-                        throw new InvalidOperationException("the component should be removed from its original place first");
-                }
-                foreach (var item in source)
-                {
-                    if (item != null)
-                        ((IMessage)(object)item).SetChangedParent(UpdateChanged);
                 }
             }
 
@@ -479,14 +382,6 @@ namespace Kdsync
                 throw new ArgumentOutOfRangeException("index");
             }
 
-            if (IsMessage)
-            {
-                if (item != null && ((IMessage)(object)item).CheckChangedParent())
-                    throw new InvalidOperationException("the component should be removed from its original place first");
-                if (item != null)
-                    ((IMessage)(object)item).SetChangedParent(UpdateChanged);
-            }
-
             EnsureSize(count + 1);
             Array.Copy(array, index, array, index + 1, count - index);
             array[index] = item;
@@ -501,13 +396,6 @@ namespace Kdsync
                 throw new ArgumentOutOfRangeException("index");
             }
 
-            if (IsMessage)
-            {
-                var item = array[index];
-                if (item != null)
-                    ((IMessage)(object)item).ClearChangedParent();
-            }
-
             Array.Copy(array, index + 1, array, index, count - index - 1);
             count--;
             array[count] = default(T);
@@ -518,14 +406,7 @@ namespace Kdsync
         {
             var valueType = typeof(T);
             writer.WriteStartArray();
-            if (typeof(IMessage).IsAssignableFrom(valueType))
-            {
-                foreach (T value in this)
-                {
-                    writer.WriteValue((IMessage)value!);
-                }
-            }
-            else if (valueType.IsEnum)
+            if (valueType.IsEnum)
             {
                 foreach (T value in this)
                 {
@@ -572,15 +453,6 @@ namespace Kdsync
             }
             else if (targetCount < count && RuntimeHelpers.IsReferenceOrContainsReferences<T>())
             {
-                if (IsMessage)
-                {
-                    for (int i = targetCount; i < count; i++)
-                    {
-                        var item = array[i];
-                        if (item != null)
-                            ((IMessage)(object)item).ClearChangedParent();
-                    }
-                }
                 Array.Clear(array, targetCount, count - targetCount);
             }
 

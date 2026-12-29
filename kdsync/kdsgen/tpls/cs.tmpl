@@ -46,7 +46,19 @@
 {{- end}}
 {{- end}}
 
-{{- define "MapCodec"}}Kdsync.Map<{{template "Type" .KeyType}}, {{template "Type" .Type}}>.Codec({{template "KeyCodec" .}}, {{template "FieldCodec" .}})
+{{- define "RepeatedType"}}
+{{- if eq .TypeKind "component"}}Kdsync.RepeatedMessage<{{template "Type" .Type}}>
+{{- else}}Kdsync.Repeated<{{template "Type" .Type}}>
+{{- end}}
+{{- end}}
+
+{{- define "MapType"}}
+{{- if eq .TypeKind "component"}}Kdsync.MapMessage<{{template "Type" .KeyType}}, {{template "Type" .Type}}>
+{{- else}}Kdsync.Map<{{template "Type" .KeyType}}, {{template "Type" .Type}}>
+{{- end}}
+{{- end}}
+
+{{- define "MapCodec"}}{{template "MapType" .}}.Codec({{template "KeyCodec" .}}, {{template "FieldCodec" .}})
 {{- end}}
 
 {{- define "PropertyName"}}
@@ -91,12 +103,12 @@
 {{/* EMPTY LINE */}}
 {{- if .Repeated}}
 		private static readonly Kdsync.FieldCodec<{{template "Type" .Type}}> _list_{{template "FieldName" .}}_codec = {{template "FieldCodec" .}};
-		private Kdsync.Repeated<{{template "Type" .Type}}> {{template "FieldName" .}};
-		public Kdsync.Repeated<{{template "Type" .Type}}> {{template "PropertyName" .}} => {{template "FieldName" .}};
+		private {{template "RepeatedType" .}} {{template "FieldName" .}};
+		public {{template "RepeatedType" .}} {{template "PropertyName" .}} => {{template "FieldName" .}};
 {{- else if .Map}}
-		private static readonly Kdsync.Map<{{template "Type" .KeyType}}, {{template "Type" .Type}}>.Codec _map_{{template "FieldName" .}}_codec = new {{template "MapCodec" .}};
-		private Kdsync.Map<{{template "Type" .KeyType}}, {{template "Type" .Type}}> {{template "FieldName" .}};
-		public Kdsync.Map<{{template "Type" .KeyType}}, {{template "Type" .Type}}> {{template "PropertyName" .}} => {{template "FieldName" .}};
+		private static readonly {{template "MapType" .}}.Codec _map_{{template "FieldName" .}}_codec = new {{template "MapCodec" .}};
+		private {{template "MapType" .}} {{template "FieldName" .}};
+		public {{template "MapType" .}} {{template "PropertyName" .}} => {{template "FieldName" .}};
 {{- else if eq .TypeKind "component"}}
 		private {{.Type}} {{template "FieldName" .}};
 		public {{.Type}} {{template "PropertyName" .}}
@@ -655,10 +667,10 @@
 			_id = id;
 {{- range .Fields}}
 {{- if .Repeated}}
-			{{template "FieldName" .}} = new Kdsync.Repeated<{{template "Type" .Type}}>();
+			{{template "FieldName" .}} = new {{template "RepeatedType" .}}();
 			{{template "FieldName" .}}.Init(() => UpdateChanged(0x01L << {{.Number}}));
 {{- else if .Map}}
-			{{template "FieldName" .}} = new Kdsync.Map<{{template "Type" .KeyType}}, {{template "Type" .Type}}>();
+			{{template "FieldName" .}} = new {{template "MapType" .}}();
 			{{template "FieldName" .}}.Init(() => UpdateChanged(0x01L << {{.Number}}));
 {{- else if eq .TypeKind "component"}}
 			{{template "FieldName" .}} = new {{.Type}}();
@@ -703,10 +715,10 @@
 			_changed = 0x01L;
 {{- range .Fields}}
 {{- if .Repeated}}
-			{{template "FieldName" .}} = new Kdsync.Repeated<{{template "Type" .Type}}>();
+			{{template "FieldName" .}} = new {{template "RepeatedType" .}}();
 			{{template "FieldName" .}}.Init(() => UpdateChanged(0x01L << {{.Number}}));
 {{- else if .Map}}
-			{{template "FieldName" .}} = new Kdsync.Map<{{template "Type" .KeyType}}, {{template "Type" .Type}}>();
+			{{template "FieldName" .}} = new {{template "MapType" .}}();
 			{{template "FieldName" .}}.Init(() => UpdateChanged(0x01L << {{.Number}}));
 {{- else if eq .TypeKind "component"}}
 			{{template "FieldName" .}} = new {{.Type}}();
