@@ -71,6 +71,12 @@ namespace Kdsync
             return ComputeLengthSize(size) + size;
         }
 
+        public static int ComputeMessageChangeSize(IMessage value)
+        {
+            int size = value.CalculateChangeSize();
+            return ComputeLengthSize(size) + size;
+        }
+
         public static int ComputeBytesSize(byte[] value)
         {
             return ComputeLengthSize(value.Length) + value.Length;

@@ -58,6 +58,8 @@ namespace Kdsync
 
         public void WriteMessage(IMessage value) => WritingPrimitivesMessages.WriteMessage(ref this, value);
 
+        public void WriteMessageChange(IMessage value) => WritingPrimitivesMessages.WriteMessageChange(ref this, value);
+
         public void WriteTimestamp(Timestamp value) => WritingPrimitivesMessages.WriteTimestamp(ref this, value);
 
         public void WriteDuration(Duration value) => WritingPrimitivesMessages.WriteDuration(ref this, value);

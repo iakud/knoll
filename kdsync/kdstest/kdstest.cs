@@ -80,5 +80,190 @@ namespace KdsTest
         {
             return Marshal.StringToHGlobalAnsi(_all.ToString());
         }
+
+        private static int _failed;
+
+        [UnmanagedCallersOnly(EntryPoint = "test", CallConvs = new[] { typeof(CallConvCdecl) })]
+        public static int Test()
+        {
+            try
+            {
+                _failed = 0;
+                TestChangeWrite();
+                TestPartialChange();
+                TestWholeDirty();
+                if (_failed > 0)
+                {
+                    Console.Out.WriteLine($"Test failed: {_failed} check(s)");
+                    return _failed;
+                }
+                Console.Out.WriteLine("Test passed");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Console.Out.WriteLine($"Test error: {ex.Message}, stack: {ex.StackTrace}");
+                return -1;
+            }
+        }
+
+        private static void Check(bool condition, string message)
+        {
+            if (!condition)
+            {
+                _failed++;
+                Console.Out.WriteLine($"FAIL: {message}");
+            }
+        }
+
+        private static void CheckEqual<T>(T expected, T actual, string message)
+        {
+            if (!Equals(expected, actual))
+            {
+                _failed++;
+                Console.Out.WriteLine($"FAIL: {message}: expected={expected}, actual={actual}");
+            }
+        }
+
+        private static All CreateBaseline()
+        {
+            var all = new All(0);
+            all.Types.Int32Val = 1;
+            all.Types.ItemData.Name = "before";
+            all.Types.ItemData.Count = 3;
+            all.Maps.Int32Int32Map[1] = 10;
+            all.Maps.Int32Int32Map[2] = 20;
+            all.Maps.StringDoubleMap["key1"] = 1.5;
+            all.Maps.StringDoubleMap["key2"] = 2.5;
+            var itemData = new ItemData();
+            itemData.Id = 1;
+            itemData.Name = "one";
+            itemData.Count = 1;
+            all.Maps.Int64ItemDataMap[1] = itemData;
+            all.ClearChanged();
+            return all;
+        }
+
+        private static void TestChangeWrite()
+        {
+            var source = CreateBaseline();
+            var target = new All(0);
+            target.MergeFrom(source.ToByteArray());
+            target.ClearChanged();
+
+            Check(!source.CheckChanged(), "source should be clean after ClearChanged");
+            CheckEqual(0, source.CalculateChangeSize(), "clean CalculateChangeSize");
+            CheckEqual(0, source.ToChangeByteArray().Length, "clean ToChangeByteArray length");
+
+            // scalar component field
+            source.Types.Int32Val = 777;
+            // nested component field
+            source.Types.ItemData.Name = "cs_changed";
+            // map add / update / delete / clear
+            source.Maps.Int32Int32Map[11] = 111;
+            source.Maps.Int32Int32Map[1] = 101;
+            source.Maps.Int32Int32Map.Remove(2);
+            source.Maps.StringDoubleMap.Clear();
+            // message map new entry / partial update of existing entry
+            var newItem = new ItemData();
+            newItem.Id = 3;
+            newItem.Name = "new_item";
+            newItem.Count = 5;
+            source.Maps.Int64ItemDataMap[2] = newItem;
+            source.Maps.Int64ItemDataMap[1].Count = 42;
+
+            int changeSize = source.CalculateChangeSize();
+            byte[] data = source.ToChangeByteArray();
+            Check(data.Length > 0, "change data should not be empty");
+            CheckEqual(changeSize, data.Length, "change size should equal CalculateChangeSize");
+            Check(data.Length < source.CalculateSize(), "change data should be smaller than full data");
+
+            target.MergeFrom(data);
+            CheckEqual(source.ToString(), target.ToString(), "target state after applying change");
+
+            CheckEqual(777, target.Types.Int32Val, "scalar component field");
+            CheckEqual("cs_changed", target.Types.ItemData.Name, "nested component field");
+            CheckEqual(3, target.Types.ItemData.Count, "untouched nested component field");
+            CheckEqual(101, target.Maps.Int32Int32Map[1], "updated map entry");
+            Check(!target.Maps.Int32Int32Map.ContainsKey(2), "deleted map entry");
+            CheckEqual(111, target.Maps.Int32Int32Map[11], "added map entry");
+            CheckEqual(0, target.Maps.StringDoubleMap.Count, "cleared map");
+            CheckEqual("new_item", target.Maps.Int64ItemDataMap[2].Name, "new message map entry");
+            CheckEqual(42, target.Maps.Int64ItemDataMap[1].Count, "updated message map entry");
+            CheckEqual("one", target.Maps.Int64ItemDataMap[1].Name, "untouched message map entry field");
+
+            source.ClearChanged();
+            Check(!source.CheckChanged(), "source should be clean after ClearChanged");
+            CheckEqual(0, source.CalculateChangeSize(), "CalculateChangeSize after ClearChanged");
+            CheckEqual(0, source.ToChangeByteArray().Length, "ToChangeByteArray length after ClearChanged");
+        }
+
+        private static void TestPartialChange()
+        {
+            var source = CreateBaseline();
+            // target has the same keys but different values in fields that source will not change
+            var target = CreateBaseline();
+            target.Types.Int64Val = 4242;
+            target.Types.ItemData.Id = 99;
+            target.Types.ItemData.Count = 77;
+            target.Maps.Int32Int32Map[3] = 30;
+            target.Maps.Int64ItemDataMap[1].Id = 88;
+            target.ClearChanged();
+
+            source.Types.Int32Val = 777;
+            source.Types.ItemData.Name = "cs_changed";
+            source.Maps.Int32Int32Map[11] = 111;
+            source.Maps.Int32Int32Map[1] = 101;
+            source.Maps.Int32Int32Map.Remove(2);
+            source.Maps.StringDoubleMap.Clear();
+            var newItem = new ItemData();
+            newItem.Id = 3;
+            newItem.Name = "new_item";
+            newItem.Count = 5;
+            source.Maps.Int64ItemDataMap[2] = newItem;
+            source.Maps.Int64ItemDataMap[1].Count = 42;
+
+            target.MergeFrom(source.ToChangeByteArray());
+
+            CheckEqual(777, target.Types.Int32Val, "changed scalar field is applied");
+            CheckEqual(4242, target.Types.Int64Val, "untouched scalar field is not written");
+            CheckEqual("cs_changed", target.Types.ItemData.Name, "changed nested component field is applied");
+            CheckEqual(99, target.Types.ItemData.Id, "untouched nested component field is not written");
+            CheckEqual(77, target.Types.ItemData.Count, "untouched nested component field is not written");
+            CheckEqual(101, target.Maps.Int32Int32Map[1], "updated map entry is applied");
+            Check(!target.Maps.Int32Int32Map.ContainsKey(2), "deleted map entry is applied");
+            CheckEqual(111, target.Maps.Int32Int32Map[11], "added map entry is applied");
+            CheckEqual(30, target.Maps.Int32Int32Map[3], "untouched map entry is not written");
+            CheckEqual(0, target.Maps.StringDoubleMap.Count, "cleared map is applied");
+            CheckEqual("new_item", target.Maps.Int64ItemDataMap[2].Name, "new message map entry is applied");
+            CheckEqual(42, target.Maps.Int64ItemDataMap[1].Count, "updated message map entry is applied");
+            CheckEqual(88, target.Maps.Int64ItemDataMap[1].Id, "untouched message map entry field is not written");
+            CheckEqual("one", target.Maps.Int64ItemDataMap[1].Name, "untouched message map entry field is not written");
+        }
+
+        private static void TestWholeDirty()
+        {
+            var all = new All(0);
+            all.ClearChanged();
+            Check(!all.CheckChanged(), "new entity should be clean after ClearChanged");
+            Check(!all.Types.CheckChanged(), "child component should be clean after ClearChanged");
+
+            var item = new ItemData();
+            item.Id = 1;
+            CheckEqual(item.CalculateSize(), item.CalculateChangeSize(), "new component writes full size");
+            Check(ByteArrayEqual(item.ToByteArray(), item.ToChangeByteArray()), "new component writes full data");
+        }
+
+        private static bool ByteArrayEqual(byte[] a, byte[] b)
+        {
+            if (a.Length != b.Length)
+                return false;
+            for (int i = 0; i < a.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+            return true;
+        }
     }
 }

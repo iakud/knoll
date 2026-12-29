@@ -17,6 +17,7 @@ namespace Kds
 	{
 		public ItemData()
 		{
+			_changed = 0x01L;
 			name_ = string.Empty;
 		}
 
@@ -78,7 +79,7 @@ namespace Kds
 
 		public bool CheckChanged()
 		{
-			return _changed == 0;
+			return _changed != 0;
 		}
 
 		public void RaiseChanged()
@@ -138,6 +139,30 @@ namespace Kds
 			ctx.WriteInt32(count_);
 		}
 
+		public void WriteChangeTo(ref Kdsync.WriteContext ctx)
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				WriteTo(ref ctx);
+				return;
+			}
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			ctx.WriteTag(1, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteInt32(id_);
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteString(name_);
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			ctx.WriteTag(3, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteInt32(count_);
+			}
+		}
+
 		public int CalculateSize()
 		{
 			int size = 0;
@@ -150,12 +175,47 @@ namespace Kds
 			return size;
 		}
 
+		public int CalculateChangeSize()
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				return CalculateSize();
+			}
+			int size = 0;
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			int id_Size = Kdsync.WriteComputeSize.ComputeInt32Size(id_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(1) + id_Size;
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			int name_Size = Kdsync.WriteComputeSize.ComputeStringSize(name_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + name_Size;
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			int count_Size = Kdsync.WriteComputeSize.ComputeInt32Size(count_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + count_Size;
+			}
+			return size;
+		}
+
 		public byte[] ToByteArray()
 		{
 			byte[] buffer = new byte[CalculateSize()];
 			Span<byte> span = buffer;
 			Kdsync.WriteContext.Initialize(ref span, out var ctx);
 			WriteTo(ref ctx);
+			ctx.CheckNoSpaceLeft();
+			return buffer;
+		}
+
+		public byte[] ToChangeByteArray()
+		{
+			byte[] buffer = new byte[CalculateChangeSize()];
+			Span<byte> span = buffer;
+			Kdsync.WriteContext.Initialize(ref span, out var ctx);
+			WriteChangeTo(ref ctx);
 			ctx.CheckNoSpaceLeft();
 			return buffer;
 		}

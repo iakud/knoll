@@ -20,6 +20,7 @@ func TestExample(t *testing.T) {
 	t.Run("MapsAdd", testMapsAdd)
 	t.Run("MapsUpdate", testMapsUpdate)
 	t.Run("MapsDelete", testMapsDelete)
+	t.Run("CSharp", testCSharp)
 }
 
 func sync(t *testing.T) {
@@ -489,4 +490,10 @@ func testMapsDelete(t *testing.T) {
 
 	maps.GetInt64ItemDataMap().Delete(10)
 	syncUpdate(t)
+}
+
+func testCSharp(t *testing.T) {
+	if ret := runTest(); ret != 0 {
+		t.Fatalf("C# Test failed: %d", ret)
+	}
 }

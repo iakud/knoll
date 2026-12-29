@@ -537,6 +537,95 @@ namespace Kdsync
                  + WriteComputeSize.ComputeTagSize(ValueFieldNumber) + valueCodec.ValueSizeCalculator(kvp.Value);
         }
 
+        public void WriteChangeTo(ref WriteContext ctx, Codec codec)
+        {
+            FieldCodec<TKey> keyCodec = codec.KeyCodec;
+            FieldCodec<TValue> valueCodec = codec.ValueCodec;
+
+            if (_clear)
+            {
+                ctx.WriteTag(ClearFieldNumber, WireFormat.WireType.Varint);
+                ctx.WriteBool(true);
+            }
+
+            if (_deletes.Count > 0)
+            {
+                int deleteSize = 0;
+                foreach (TKey key in _deletes)
+                {
+                    deleteSize += keyCodec.ValueSizeCalculator(key);
+                }
+                ctx.WriteTag(DeletesFieldNumber, WireFormat.WireType.LengthDelimited);
+                ctx.WriteLength(deleteSize);
+                foreach (TKey key in GetSortedKeysCopy(_deletes))
+                {
+                    keyCodec.ValueWriter(ref ctx, key);
+                }
+            }
+
+            foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _updates.Contains(kvp.Key)))
+            {
+                ctx.WriteTag(EntriesFieldNumber, WireFormat.WireType.LengthDelimited);
+                ctx.WriteLength(CalculateChangeEntrySize(kvp, keyCodec, valueCodec));
+                ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
+                keyCodec.ValueWriter(ref ctx, kvp.Key);
+                ctx.WriteTag(ValueFieldNumber, valueCodec.WireType);
+                if (IsMessageValue)
+                {
+                    ctx.WriteMessageChange((IMessage)(object)kvp.Value);
+                }
+                else
+                {
+                    valueCodec.ValueWriter(ref ctx, kvp.Value);
+                }
+            }
+        }
+
+        public int CalculateChangeSize(Codec codec)
+        {
+            FieldCodec<TKey> keyCodec = codec.KeyCodec;
+            FieldCodec<TValue> valueCodec = codec.ValueCodec;
+            int size = 0;
+
+            if (_clear)
+            {
+                size += WriteComputeSize.ComputeTagSize(ClearFieldNumber) + WriteComputeSize.BoolSize;
+            }
+
+            if (_deletes.Count > 0)
+            {
+                int deleteSize = 0;
+                foreach (TKey key in _deletes)
+                {
+                    deleteSize += keyCodec.ValueSizeCalculator(key);
+                }
+                size += WriteComputeSize.ComputeTagSize(DeletesFieldNumber) + WriteComputeSize.ComputeLengthSize(deleteSize) + deleteSize;
+            }
+
+            foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _updates.Contains(kvp.Key)))
+            {
+                int entrySize = CalculateChangeEntrySize(kvp, keyCodec, valueCodec);
+                size += WriteComputeSize.ComputeTagSize(EntriesFieldNumber) + WriteComputeSize.ComputeLengthSize(entrySize) + entrySize;
+            }
+            return size;
+        }
+
+        private int CalculateChangeEntrySize(KeyValuePair<TKey, TValue> kvp, FieldCodec<TKey> keyCodec, FieldCodec<TValue> valueCodec)
+        {
+            int valueSize = IsMessageValue
+                ? WriteComputeSize.ComputeMessageChangeSize((IMessage)(object)kvp.Value)
+                : valueCodec.ValueSizeCalculator(kvp.Value);
+            return WriteComputeSize.ComputeTagSize(KeyFieldNumber) + keyCodec.ValueSizeCalculator(kvp.Key)
+                 + WriteComputeSize.ComputeTagSize(ValueFieldNumber) + valueSize;
+        }
+
+        private static IEnumerable<TKey> GetSortedKeysCopy(IEnumerable<TKey> keys)
+        {
+            var obj = keys.ToList();
+            obj.Sort((TKey key1, TKey key2) => (typeof(TKey) == typeof(string)) ? StringComparer.Ordinal.Compare(key1.ToString(), key2.ToString()) : Comparer<TKey>.Default.Compare(key1, key2));
+            return obj;
+        }
+
         public void MergeFrom(ref ParseContext ctx, Codec codec)
         {
             int byteLimit = ctx.ReadLength();

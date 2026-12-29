@@ -12,6 +12,7 @@ namespace Kds
 
 		public All(long id)
 		{
+			_changed = 0x01L;
 			_id = id;
 			types_ = new AllType();
 			types_.SetChangedParent(() => UpdateChanged(0x01L << 1));
@@ -94,7 +95,7 @@ namespace Kds
 
 		public bool CheckChanged()
 		{
-			return _changed == 0;
+			return _changed != 0;
 		}
 
 		public void RaiseChanged()
@@ -114,11 +115,11 @@ namespace Kds
 		{
 			if (_changed == 0)
 				return;
-			if ((_changed & (0x01L << 1)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 1)) != 0)
 				types_.ClearChanged();
-			if ((_changed & (0x01L << 2)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 2)) != 0)
 				lists_.ClearChanged();
-			if ((_changed & (0x01L << 3)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 3)) != 0)
 				maps_.ClearChanged();
 			_changed = 0;
 		}
@@ -166,6 +167,30 @@ namespace Kds
 			ctx.WriteMessage(maps_);
 		}
 
+		public void WriteChangeTo(ref Kdsync.WriteContext ctx)
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				WriteTo(ref ctx);
+				return;
+			}
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteMessageChange(types_);
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteMessageChange(lists_);
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			ctx.WriteTag(3, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteMessageChange(maps_);
+			}
+		}
+
 		public int CalculateSize()
 		{
 			int size = 0;
@@ -178,12 +203,47 @@ namespace Kds
 			return size;
 		}
 
+		public int CalculateChangeSize()
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				return CalculateSize();
+			}
+			int size = 0;
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			int types_Size = Kdsync.WriteComputeSize.ComputeMessageChangeSize(types_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(1) + types_Size;
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			int lists_Size = Kdsync.WriteComputeSize.ComputeMessageChangeSize(lists_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + lists_Size;
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			int maps_Size = Kdsync.WriteComputeSize.ComputeMessageChangeSize(maps_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + maps_Size;
+			}
+			return size;
+		}
+
 		public byte[] ToByteArray()
 		{
 			byte[] buffer = new byte[CalculateSize()];
 			Span<byte> span = buffer;
 			Kdsync.WriteContext.Initialize(ref span, out var ctx);
 			WriteTo(ref ctx);
+			ctx.CheckNoSpaceLeft();
+			return buffer;
+		}
+
+		public byte[] ToChangeByteArray()
+		{
+			byte[] buffer = new byte[CalculateChangeSize()];
+			Span<byte> span = buffer;
+			Kdsync.WriteContext.Initialize(ref span, out var ctx);
+			WriteChangeTo(ref ctx);
 			ctx.CheckNoSpaceLeft();
 			return buffer;
 		}
@@ -212,6 +272,7 @@ namespace Kds
 	{
 		public AllType()
 		{
+			_changed = 0x01L;
 			stringVal_ = string.Empty;
 			bytesVal_ = new byte[0];
 			itemData_ = new ItemData();
@@ -507,7 +568,7 @@ namespace Kds
 
 		public bool CheckChanged()
 		{
-			return _changed == 0;
+			return _changed != 0;
 		}
 
 		public void RaiseChanged()
@@ -523,7 +584,7 @@ namespace Kds
 		{
 			if (_changed == 0)
 				return;
-			if ((_changed & (0x01L << 20)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 20)) != 0)
 				itemData_.ClearChanged();
 			_changed = 0;
 		}
@@ -667,6 +728,110 @@ namespace Kds
 			ctx.WriteMessage(itemData_);
 		}
 
+		public void WriteChangeTo(ref Kdsync.WriteContext ctx)
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				WriteTo(ref ctx);
+				return;
+			}
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			ctx.WriteTag(1, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteInt32(int32Val_);
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			ctx.WriteTag(2, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteInt64(int64Val_);
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			ctx.WriteTag(3, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteUInt32(uint32Val_);
+			}
+			if ((_changed & (0x01L << 4)) != 0)
+			{
+			ctx.WriteTag(4, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteUInt64(uint64Val_);
+			}
+			if ((_changed & (0x01L << 6)) != 0)
+			{
+			ctx.WriteTag(6, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteSInt64(sint64Val_);
+			}
+			if ((_changed & (0x01L << 7)) != 0)
+			{
+			ctx.WriteTag(7, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteFixed32(fixed32Val_);
+			}
+			if ((_changed & (0x01L << 8)) != 0)
+			{
+			ctx.WriteTag(8, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteFixed64(fixed64Val_);
+			}
+			if ((_changed & (0x01L << 9)) != 0)
+			{
+			ctx.WriteTag(9, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteSFixed32(sfixed32Val_);
+			}
+			if ((_changed & (0x01L << 10)) != 0)
+			{
+			ctx.WriteTag(10, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteSFixed64(sfixed64Val_);
+			}
+			if ((_changed & (0x01L << 11)) != 0)
+			{
+			ctx.WriteTag(11, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteFloat(floatVal_);
+			}
+			if ((_changed & (0x01L << 12)) != 0)
+			{
+			ctx.WriteTag(12, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteDouble(doubleVal_);
+			}
+			if ((_changed & (0x01L << 13)) != 0)
+			{
+			ctx.WriteTag(13, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteBool(boolVal_);
+			}
+			if ((_changed & (0x01L << 14)) != 0)
+			{
+			ctx.WriteTag(14, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteString(stringVal_);
+			}
+			if ((_changed & (0x01L << 15)) != 0)
+			{
+			ctx.WriteTag(15, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteBytes(bytesVal_);
+			}
+			if ((_changed & (0x01L << 16)) != 0)
+			{
+			ctx.WriteTag(16, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTimestamp(timestampVal_);
+			}
+			if ((_changed & (0x01L << 17)) != 0)
+			{
+			ctx.WriteTag(17, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteDuration(durationVal_);
+			}
+			if ((_changed & (0x01L << 18)) != 0)
+			{
+			ctx.WriteTag(18, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteEmpty(emptyVal_);
+			}
+			if ((_changed & (0x01L << 19)) != 0)
+			{
+			ctx.WriteTag(19, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteEnum(Convert.ToInt32(enumVal_));
+			}
+			if ((_changed & (0x01L << 20)) != 0)
+			{
+			ctx.WriteTag(20, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteMessageChange(itemData_);
+			}
+		}
+
 		public int CalculateSize()
 		{
 			int size = 0;
@@ -711,12 +876,127 @@ namespace Kds
 			return size;
 		}
 
+		public int CalculateChangeSize()
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				return CalculateSize();
+			}
+			int size = 0;
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			int int32Val_Size = Kdsync.WriteComputeSize.ComputeInt32Size(int32Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(1) + int32Val_Size;
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			int int64Val_Size = Kdsync.WriteComputeSize.ComputeInt64Size(int64Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + int64Val_Size;
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			int uint32Val_Size = Kdsync.WriteComputeSize.ComputeUInt32Size(uint32Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + uint32Val_Size;
+			}
+			if ((_changed & (0x01L << 4)) != 0)
+			{
+			int uint64Val_Size = Kdsync.WriteComputeSize.ComputeUInt64Size(uint64Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(4) + uint64Val_Size;
+			}
+			if ((_changed & (0x01L << 6)) != 0)
+			{
+			int sint64Val_Size = Kdsync.WriteComputeSize.ComputeSInt64Size(sint64Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(6) + sint64Val_Size;
+			}
+			if ((_changed & (0x01L << 7)) != 0)
+			{
+			int fixed32Val_Size = Kdsync.WriteComputeSize.ComputeFixed32Size(fixed32Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(7) + fixed32Val_Size;
+			}
+			if ((_changed & (0x01L << 8)) != 0)
+			{
+			int fixed64Val_Size = Kdsync.WriteComputeSize.ComputeFixed64Size(fixed64Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(8) + fixed64Val_Size;
+			}
+			if ((_changed & (0x01L << 9)) != 0)
+			{
+			int sfixed32Val_Size = Kdsync.WriteComputeSize.ComputeSFixed32Size(sfixed32Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(9) + sfixed32Val_Size;
+			}
+			if ((_changed & (0x01L << 10)) != 0)
+			{
+			int sfixed64Val_Size = Kdsync.WriteComputeSize.ComputeSFixed64Size(sfixed64Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(10) + sfixed64Val_Size;
+			}
+			if ((_changed & (0x01L << 11)) != 0)
+			{
+			int floatVal_Size = Kdsync.WriteComputeSize.ComputeFloatSize(floatVal_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(11) + floatVal_Size;
+			}
+			if ((_changed & (0x01L << 12)) != 0)
+			{
+			int doubleVal_Size = Kdsync.WriteComputeSize.ComputeDoubleSize(doubleVal_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(12) + doubleVal_Size;
+			}
+			if ((_changed & (0x01L << 13)) != 0)
+			{
+			int boolVal_Size = Kdsync.WriteComputeSize.ComputeBoolSize(boolVal_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(13) + boolVal_Size;
+			}
+			if ((_changed & (0x01L << 14)) != 0)
+			{
+			int stringVal_Size = Kdsync.WriteComputeSize.ComputeStringSize(stringVal_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(14) + stringVal_Size;
+			}
+			if ((_changed & (0x01L << 15)) != 0)
+			{
+			int bytesVal_Size = Kdsync.WriteComputeSize.ComputeBytesSize(bytesVal_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(15) + bytesVal_Size;
+			}
+			if ((_changed & (0x01L << 16)) != 0)
+			{
+			int timestampVal_Size = Kdsync.WriteComputeSize.ComputeTimestampSize(timestampVal_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(16) + timestampVal_Size;
+			}
+			if ((_changed & (0x01L << 17)) != 0)
+			{
+			int durationVal_Size = Kdsync.WriteComputeSize.ComputeDurationSize(durationVal_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(17) + durationVal_Size;
+			}
+			if ((_changed & (0x01L << 18)) != 0)
+			{
+			int emptyVal_Size = Kdsync.WriteComputeSize.ComputeEmptySize(emptyVal_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(18) + emptyVal_Size;
+			}
+			if ((_changed & (0x01L << 19)) != 0)
+			{
+			int enumVal_Size = Kdsync.WriteComputeSize.ComputeEnumSize(Convert.ToInt32(enumVal_));
+			size += Kdsync.WriteComputeSize.ComputeTagSize(19) + enumVal_Size;
+			}
+			if ((_changed & (0x01L << 20)) != 0)
+			{
+			int itemData_Size = Kdsync.WriteComputeSize.ComputeMessageChangeSize(itemData_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(20) + itemData_Size;
+			}
+			return size;
+		}
+
 		public byte[] ToByteArray()
 		{
 			byte[] buffer = new byte[CalculateSize()];
 			Span<byte> span = buffer;
 			Kdsync.WriteContext.Initialize(ref span, out var ctx);
 			WriteTo(ref ctx);
+			ctx.CheckNoSpaceLeft();
+			return buffer;
+		}
+
+		public byte[] ToChangeByteArray()
+		{
+			byte[] buffer = new byte[CalculateChangeSize()];
+			Span<byte> span = buffer;
+			Kdsync.WriteContext.Initialize(ref span, out var ctx);
+			WriteChangeTo(ref ctx);
 			ctx.CheckNoSpaceLeft();
 			return buffer;
 		}
@@ -765,6 +1045,7 @@ namespace Kds
 	{
 		public AllList()
 		{
+			_changed = 0x01L;
 			int32List_ = new Kdsync.Repeated<int>();
 			int32List_.Init(() => UpdateChanged(0x01L << 1));
 			uint32List_ = new Kdsync.Repeated<uint>();
@@ -874,7 +1155,7 @@ namespace Kds
 
 		public bool CheckChanged()
 		{
-			return _changed == 0;
+			return _changed != 0;
 		}
 
 		public void RaiseChanged()
@@ -914,31 +1195,31 @@ namespace Kds
 		{
 			if (_changed == 0)
 				return;
-			if ((_changed & (0x01L << 1)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 1)) != 0)
 				int32List_.ClearChanged();
-			if ((_changed & (0x01L << 2)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 2)) != 0)
 				uint32List_.ClearChanged();
-			if ((_changed & (0x01L << 3)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 3)) != 0)
 				int64List_.ClearChanged();
-			if ((_changed & (0x01L << 4)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 4)) != 0)
 				uint64List_.ClearChanged();
-			if ((_changed & (0x01L << 5)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 5)) != 0)
 				floatList_.ClearChanged();
-			if ((_changed & (0x01L << 6)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 6)) != 0)
 				doubleList_.ClearChanged();
-			if ((_changed & (0x01L << 7)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 7)) != 0)
 				boolList_.ClearChanged();
-			if ((_changed & (0x01L << 8)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 8)) != 0)
 				stringList_.ClearChanged();
-			if ((_changed & (0x01L << 9)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 9)) != 0)
 				timestampList_.ClearChanged();
-			if ((_changed & (0x01L << 10)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 10)) != 0)
 				durationList_.ClearChanged();
-			if ((_changed & (0x01L << 11)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 11)) != 0)
 				emptyList_.ClearChanged();
-			if ((_changed & (0x01L << 12)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 12)) != 0)
 				enumList_.ClearChanged();
-			if ((_changed & (0x01L << 13)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 13)) != 0)
 				itemList_.ClearChanged();
 			_changed = 0;
 		}
@@ -1059,6 +1340,93 @@ namespace Kds
 			itemList_.WriteTo(ref ctx, _list_itemList__codec);
 		}
 
+		public void WriteChangeTo(ref Kdsync.WriteContext ctx)
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				WriteTo(ref ctx);
+				return;
+			}
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(int32List_.CalculateSize(_list_int32List__codec));
+			int32List_.WriteTo(ref ctx, _list_int32List__codec);
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(uint32List_.CalculateSize(_list_uint32List__codec));
+			uint32List_.WriteTo(ref ctx, _list_uint32List__codec);
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			ctx.WriteTag(3, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(int64List_.CalculateSize(_list_int64List__codec));
+			int64List_.WriteTo(ref ctx, _list_int64List__codec);
+			}
+			if ((_changed & (0x01L << 4)) != 0)
+			{
+			ctx.WriteTag(4, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(uint64List_.CalculateSize(_list_uint64List__codec));
+			uint64List_.WriteTo(ref ctx, _list_uint64List__codec);
+			}
+			if ((_changed & (0x01L << 5)) != 0)
+			{
+			ctx.WriteTag(5, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(floatList_.CalculateSize(_list_floatList__codec));
+			floatList_.WriteTo(ref ctx, _list_floatList__codec);
+			}
+			if ((_changed & (0x01L << 6)) != 0)
+			{
+			ctx.WriteTag(6, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(doubleList_.CalculateSize(_list_doubleList__codec));
+			doubleList_.WriteTo(ref ctx, _list_doubleList__codec);
+			}
+			if ((_changed & (0x01L << 7)) != 0)
+			{
+			ctx.WriteTag(7, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(boolList_.CalculateSize(_list_boolList__codec));
+			boolList_.WriteTo(ref ctx, _list_boolList__codec);
+			}
+			if ((_changed & (0x01L << 8)) != 0)
+			{
+			ctx.WriteTag(8, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(stringList_.CalculateSize(_list_stringList__codec));
+			stringList_.WriteTo(ref ctx, _list_stringList__codec);
+			}
+			if ((_changed & (0x01L << 9)) != 0)
+			{
+			ctx.WriteTag(9, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(timestampList_.CalculateSize(_list_timestampList__codec));
+			timestampList_.WriteTo(ref ctx, _list_timestampList__codec);
+			}
+			if ((_changed & (0x01L << 10)) != 0)
+			{
+			ctx.WriteTag(10, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(durationList_.CalculateSize(_list_durationList__codec));
+			durationList_.WriteTo(ref ctx, _list_durationList__codec);
+			}
+			if ((_changed & (0x01L << 11)) != 0)
+			{
+			ctx.WriteTag(11, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(emptyList_.CalculateSize(_list_emptyList__codec));
+			emptyList_.WriteTo(ref ctx, _list_emptyList__codec);
+			}
+			if ((_changed & (0x01L << 12)) != 0)
+			{
+			ctx.WriteTag(12, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(enumList_.CalculateSize(_list_enumList__codec));
+			enumList_.WriteTo(ref ctx, _list_enumList__codec);
+			}
+			if ((_changed & (0x01L << 13)) != 0)
+			{
+			ctx.WriteTag(13, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(itemList_.CalculateSize(_list_itemList__codec));
+			itemList_.WriteTo(ref ctx, _list_itemList__codec);
+			}
+		}
+
 		public int CalculateSize()
 		{
 			int size = 0;
@@ -1091,12 +1459,97 @@ namespace Kds
 			return size;
 		}
 
+		public int CalculateChangeSize()
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				return CalculateSize();
+			}
+			int size = 0;
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			int int32List_Size = int32List_.CalculateSize(_list_int32List__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(1) + Kdsync.WriteComputeSize.ComputeLengthSize(int32List_Size) + int32List_Size;
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			int uint32List_Size = uint32List_.CalculateSize(_list_uint32List__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + Kdsync.WriteComputeSize.ComputeLengthSize(uint32List_Size) + uint32List_Size;
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			int int64List_Size = int64List_.CalculateSize(_list_int64List__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + Kdsync.WriteComputeSize.ComputeLengthSize(int64List_Size) + int64List_Size;
+			}
+			if ((_changed & (0x01L << 4)) != 0)
+			{
+			int uint64List_Size = uint64List_.CalculateSize(_list_uint64List__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(4) + Kdsync.WriteComputeSize.ComputeLengthSize(uint64List_Size) + uint64List_Size;
+			}
+			if ((_changed & (0x01L << 5)) != 0)
+			{
+			int floatList_Size = floatList_.CalculateSize(_list_floatList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(5) + Kdsync.WriteComputeSize.ComputeLengthSize(floatList_Size) + floatList_Size;
+			}
+			if ((_changed & (0x01L << 6)) != 0)
+			{
+			int doubleList_Size = doubleList_.CalculateSize(_list_doubleList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(6) + Kdsync.WriteComputeSize.ComputeLengthSize(doubleList_Size) + doubleList_Size;
+			}
+			if ((_changed & (0x01L << 7)) != 0)
+			{
+			int boolList_Size = boolList_.CalculateSize(_list_boolList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(7) + Kdsync.WriteComputeSize.ComputeLengthSize(boolList_Size) + boolList_Size;
+			}
+			if ((_changed & (0x01L << 8)) != 0)
+			{
+			int stringList_Size = stringList_.CalculateSize(_list_stringList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(8) + Kdsync.WriteComputeSize.ComputeLengthSize(stringList_Size) + stringList_Size;
+			}
+			if ((_changed & (0x01L << 9)) != 0)
+			{
+			int timestampList_Size = timestampList_.CalculateSize(_list_timestampList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(9) + Kdsync.WriteComputeSize.ComputeLengthSize(timestampList_Size) + timestampList_Size;
+			}
+			if ((_changed & (0x01L << 10)) != 0)
+			{
+			int durationList_Size = durationList_.CalculateSize(_list_durationList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(10) + Kdsync.WriteComputeSize.ComputeLengthSize(durationList_Size) + durationList_Size;
+			}
+			if ((_changed & (0x01L << 11)) != 0)
+			{
+			int emptyList_Size = emptyList_.CalculateSize(_list_emptyList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(11) + Kdsync.WriteComputeSize.ComputeLengthSize(emptyList_Size) + emptyList_Size;
+			}
+			if ((_changed & (0x01L << 12)) != 0)
+			{
+			int enumList_Size = enumList_.CalculateSize(_list_enumList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(12) + Kdsync.WriteComputeSize.ComputeLengthSize(enumList_Size) + enumList_Size;
+			}
+			if ((_changed & (0x01L << 13)) != 0)
+			{
+			int itemList_Size = itemList_.CalculateSize(_list_itemList__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(13) + Kdsync.WriteComputeSize.ComputeLengthSize(itemList_Size) + itemList_Size;
+			}
+			return size;
+		}
+
 		public byte[] ToByteArray()
 		{
 			byte[] buffer = new byte[CalculateSize()];
 			Span<byte> span = buffer;
 			Kdsync.WriteContext.Initialize(ref span, out var ctx);
 			WriteTo(ref ctx);
+			ctx.CheckNoSpaceLeft();
+			return buffer;
+		}
+
+		public byte[] ToChangeByteArray()
+		{
+			byte[] buffer = new byte[CalculateChangeSize()];
+			Span<byte> span = buffer;
+			Kdsync.WriteContext.Initialize(ref span, out var ctx);
+			WriteChangeTo(ref ctx);
 			ctx.CheckNoSpaceLeft();
 			return buffer;
 		}
@@ -1145,6 +1598,7 @@ namespace Kds
 	{
 		public AllMap()
 		{
+			_changed = 0x01L;
 			int32Int32Map_ = new Kdsync.Map<int, int>();
 			int32Int32Map_.Init(() => UpdateChanged(0x01L << 1));
 			int64Int64Map_ = new Kdsync.Map<long, long>();
@@ -1254,7 +1708,7 @@ namespace Kds
 
 		public bool CheckChanged()
 		{
-			return _changed == 0;
+			return _changed != 0;
 		}
 
 		public void RaiseChanged()
@@ -1294,31 +1748,31 @@ namespace Kds
 		{
 			if (_changed == 0)
 				return;
-			if ((_changed & (0x01L << 1)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 1)) != 0)
 				int32Int32Map_.ClearChanged();
-			if ((_changed & (0x01L << 2)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 2)) != 0)
 				int64Int64Map_.ClearChanged();
-			if ((_changed & (0x01L << 4)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 4)) != 0)
 				uint64Uint64Map_.ClearChanged();
-			if ((_changed & (0x01L << 5)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 5)) != 0)
 				boolFloatMap_.ClearChanged();
-			if ((_changed & (0x01L << 6)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 6)) != 0)
 				stringDoubleMap_.ClearChanged();
-			if ((_changed & (0x01L << 7)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 7)) != 0)
 				int32BoolMap_.ClearChanged();
-			if ((_changed & (0x01L << 8)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 8)) != 0)
 				int64StringMap_.ClearChanged();
-			if ((_changed & (0x01L << 9)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 9)) != 0)
 				uint32BytesMap_.ClearChanged();
-			if ((_changed & (0x01L << 10)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 10)) != 0)
 				uint64TimestampMap_.ClearChanged();
-			if ((_changed & (0x01L << 11)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 11)) != 0)
 				boolDurationMap_.ClearChanged();
-			if ((_changed & (0x01L << 12)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 12)) != 0)
 				stringEmptyMap_.ClearChanged();
-			if ((_changed & (0x01L << 13)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 13)) != 0)
 				int32ItemTypeMap_.ClearChanged();
-			if ((_changed & (0x01L << 14)) != 0)
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 14)) != 0)
 				int64ItemDataMap_.ClearChanged();
 			_changed = 0;
 		}
@@ -1439,6 +1893,93 @@ namespace Kds
 			int64ItemDataMap_.WriteTo(ref ctx, _map_int64ItemDataMap__codec);
 		}
 
+		public void WriteChangeTo(ref Kdsync.WriteContext ctx)
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				WriteTo(ref ctx);
+				return;
+			}
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(int32Int32Map_.CalculateChangeSize(_map_int32Int32Map__codec));
+			int32Int32Map_.WriteChangeTo(ref ctx, _map_int32Int32Map__codec);
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(int64Int64Map_.CalculateChangeSize(_map_int64Int64Map__codec));
+			int64Int64Map_.WriteChangeTo(ref ctx, _map_int64Int64Map__codec);
+			}
+			if ((_changed & (0x01L << 4)) != 0)
+			{
+			ctx.WriteTag(4, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(uint64Uint64Map_.CalculateChangeSize(_map_uint64Uint64Map__codec));
+			uint64Uint64Map_.WriteChangeTo(ref ctx, _map_uint64Uint64Map__codec);
+			}
+			if ((_changed & (0x01L << 5)) != 0)
+			{
+			ctx.WriteTag(5, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(boolFloatMap_.CalculateChangeSize(_map_boolFloatMap__codec));
+			boolFloatMap_.WriteChangeTo(ref ctx, _map_boolFloatMap__codec);
+			}
+			if ((_changed & (0x01L << 6)) != 0)
+			{
+			ctx.WriteTag(6, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(stringDoubleMap_.CalculateChangeSize(_map_stringDoubleMap__codec));
+			stringDoubleMap_.WriteChangeTo(ref ctx, _map_stringDoubleMap__codec);
+			}
+			if ((_changed & (0x01L << 7)) != 0)
+			{
+			ctx.WriteTag(7, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(int32BoolMap_.CalculateChangeSize(_map_int32BoolMap__codec));
+			int32BoolMap_.WriteChangeTo(ref ctx, _map_int32BoolMap__codec);
+			}
+			if ((_changed & (0x01L << 8)) != 0)
+			{
+			ctx.WriteTag(8, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(int64StringMap_.CalculateChangeSize(_map_int64StringMap__codec));
+			int64StringMap_.WriteChangeTo(ref ctx, _map_int64StringMap__codec);
+			}
+			if ((_changed & (0x01L << 9)) != 0)
+			{
+			ctx.WriteTag(9, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(uint32BytesMap_.CalculateChangeSize(_map_uint32BytesMap__codec));
+			uint32BytesMap_.WriteChangeTo(ref ctx, _map_uint32BytesMap__codec);
+			}
+			if ((_changed & (0x01L << 10)) != 0)
+			{
+			ctx.WriteTag(10, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(uint64TimestampMap_.CalculateChangeSize(_map_uint64TimestampMap__codec));
+			uint64TimestampMap_.WriteChangeTo(ref ctx, _map_uint64TimestampMap__codec);
+			}
+			if ((_changed & (0x01L << 11)) != 0)
+			{
+			ctx.WriteTag(11, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(boolDurationMap_.CalculateChangeSize(_map_boolDurationMap__codec));
+			boolDurationMap_.WriteChangeTo(ref ctx, _map_boolDurationMap__codec);
+			}
+			if ((_changed & (0x01L << 12)) != 0)
+			{
+			ctx.WriteTag(12, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(stringEmptyMap_.CalculateChangeSize(_map_stringEmptyMap__codec));
+			stringEmptyMap_.WriteChangeTo(ref ctx, _map_stringEmptyMap__codec);
+			}
+			if ((_changed & (0x01L << 13)) != 0)
+			{
+			ctx.WriteTag(13, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(int32ItemTypeMap_.CalculateChangeSize(_map_int32ItemTypeMap__codec));
+			int32ItemTypeMap_.WriteChangeTo(ref ctx, _map_int32ItemTypeMap__codec);
+			}
+			if ((_changed & (0x01L << 14)) != 0)
+			{
+			ctx.WriteTag(14, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteLength(int64ItemDataMap_.CalculateChangeSize(_map_int64ItemDataMap__codec));
+			int64ItemDataMap_.WriteChangeTo(ref ctx, _map_int64ItemDataMap__codec);
+			}
+		}
+
 		public int CalculateSize()
 		{
 			int size = 0;
@@ -1471,12 +2012,97 @@ namespace Kds
 			return size;
 		}
 
+		public int CalculateChangeSize()
+		{
+			if ((_changed & 0x01L) != 0)
+			{
+				return CalculateSize();
+			}
+			int size = 0;
+			if ((_changed & (0x01L << 1)) != 0)
+			{
+			int int32Int32Map_Size = int32Int32Map_.CalculateChangeSize(_map_int32Int32Map__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(1) + Kdsync.WriteComputeSize.ComputeLengthSize(int32Int32Map_Size) + int32Int32Map_Size;
+			}
+			if ((_changed & (0x01L << 2)) != 0)
+			{
+			int int64Int64Map_Size = int64Int64Map_.CalculateChangeSize(_map_int64Int64Map__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + Kdsync.WriteComputeSize.ComputeLengthSize(int64Int64Map_Size) + int64Int64Map_Size;
+			}
+			if ((_changed & (0x01L << 4)) != 0)
+			{
+			int uint64Uint64Map_Size = uint64Uint64Map_.CalculateChangeSize(_map_uint64Uint64Map__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(4) + Kdsync.WriteComputeSize.ComputeLengthSize(uint64Uint64Map_Size) + uint64Uint64Map_Size;
+			}
+			if ((_changed & (0x01L << 5)) != 0)
+			{
+			int boolFloatMap_Size = boolFloatMap_.CalculateChangeSize(_map_boolFloatMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(5) + Kdsync.WriteComputeSize.ComputeLengthSize(boolFloatMap_Size) + boolFloatMap_Size;
+			}
+			if ((_changed & (0x01L << 6)) != 0)
+			{
+			int stringDoubleMap_Size = stringDoubleMap_.CalculateChangeSize(_map_stringDoubleMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(6) + Kdsync.WriteComputeSize.ComputeLengthSize(stringDoubleMap_Size) + stringDoubleMap_Size;
+			}
+			if ((_changed & (0x01L << 7)) != 0)
+			{
+			int int32BoolMap_Size = int32BoolMap_.CalculateChangeSize(_map_int32BoolMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(7) + Kdsync.WriteComputeSize.ComputeLengthSize(int32BoolMap_Size) + int32BoolMap_Size;
+			}
+			if ((_changed & (0x01L << 8)) != 0)
+			{
+			int int64StringMap_Size = int64StringMap_.CalculateChangeSize(_map_int64StringMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(8) + Kdsync.WriteComputeSize.ComputeLengthSize(int64StringMap_Size) + int64StringMap_Size;
+			}
+			if ((_changed & (0x01L << 9)) != 0)
+			{
+			int uint32BytesMap_Size = uint32BytesMap_.CalculateChangeSize(_map_uint32BytesMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(9) + Kdsync.WriteComputeSize.ComputeLengthSize(uint32BytesMap_Size) + uint32BytesMap_Size;
+			}
+			if ((_changed & (0x01L << 10)) != 0)
+			{
+			int uint64TimestampMap_Size = uint64TimestampMap_.CalculateChangeSize(_map_uint64TimestampMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(10) + Kdsync.WriteComputeSize.ComputeLengthSize(uint64TimestampMap_Size) + uint64TimestampMap_Size;
+			}
+			if ((_changed & (0x01L << 11)) != 0)
+			{
+			int boolDurationMap_Size = boolDurationMap_.CalculateChangeSize(_map_boolDurationMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(11) + Kdsync.WriteComputeSize.ComputeLengthSize(boolDurationMap_Size) + boolDurationMap_Size;
+			}
+			if ((_changed & (0x01L << 12)) != 0)
+			{
+			int stringEmptyMap_Size = stringEmptyMap_.CalculateChangeSize(_map_stringEmptyMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(12) + Kdsync.WriteComputeSize.ComputeLengthSize(stringEmptyMap_Size) + stringEmptyMap_Size;
+			}
+			if ((_changed & (0x01L << 13)) != 0)
+			{
+			int int32ItemTypeMap_Size = int32ItemTypeMap_.CalculateChangeSize(_map_int32ItemTypeMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(13) + Kdsync.WriteComputeSize.ComputeLengthSize(int32ItemTypeMap_Size) + int32ItemTypeMap_Size;
+			}
+			if ((_changed & (0x01L << 14)) != 0)
+			{
+			int int64ItemDataMap_Size = int64ItemDataMap_.CalculateChangeSize(_map_int64ItemDataMap__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(14) + Kdsync.WriteComputeSize.ComputeLengthSize(int64ItemDataMap_Size) + int64ItemDataMap_Size;
+			}
+			return size;
+		}
+
 		public byte[] ToByteArray()
 		{
 			byte[] buffer = new byte[CalculateSize()];
 			Span<byte> span = buffer;
 			Kdsync.WriteContext.Initialize(ref span, out var ctx);
 			WriteTo(ref ctx);
+			ctx.CheckNoSpaceLeft();
+			return buffer;
+		}
+
+		public byte[] ToChangeByteArray()
+		{
+			byte[] buffer = new byte[CalculateChangeSize()];
+			Span<byte> span = buffer;
+			Kdsync.WriteContext.Initialize(ref span, out var ctx);
+			WriteChangeTo(ref ctx);
 			ctx.CheckNoSpaceLeft();
 			return buffer;
 		}

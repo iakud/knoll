@@ -6,6 +6,7 @@ package kdstest
 
 extern int32_t merge_from(const char* data, int32_t length);
 extern char* to_string(void);
+extern int32_t test(void);
 */
 import "C"
 import _ "unsafe"
@@ -16,4 +17,8 @@ func mergeFrom(b []byte) {
 
 func toString() string {
 	return C.GoString(C.to_string())
+}
+
+func runTest() int32 {
+	return int32(C.test())
 }
