@@ -7,6 +7,7 @@ type Kds struct {
 	Name       string
 	SourceFile string
 	Package    string
+	Target     string
 	Imports    []string
 
 	Defs  []TopLevelDef

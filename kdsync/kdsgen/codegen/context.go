@@ -1,12 +1,30 @@
 package codegen
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 )
 
+const (
+	TargetClient = "client"
+	TargetServer = "server"
+)
+
+func ParseTarget(target string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(target)) {
+	case "c", TargetClient:
+		return TargetClient, nil
+	case "s", TargetServer:
+		return TargetServer, nil
+	default:
+		return "", fmt.Errorf("invalid target %q: must be c/s or client/server", target)
+	}
+}
+
 type Context struct {
 	ignoreFieldNoSync bool
+	target            string
 
 	AllKds []*Kds
 

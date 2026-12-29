@@ -35,7 +35,8 @@ type KdsCommand struct {
 	kdsPaths []string
 	goOut    string
 	protoOut string
-	kind     string
+	code     string
+	target   string
 	tmpl     string
 	out      string
 }
@@ -52,17 +53,19 @@ func execute(cmd *cobra.Command, args []string) {
 		panic(err)
 	}
 
-	ignoreFieldNoSync := kdsCommand.kind == "cs"
-
+	target, err := codegen.ParseTarget(kdsCommand.target)
+	if err != nil {
+		panic(err)
+	}
 	// 生成kds
-	ctx := codegen.Parse(kdsFiles, ignoreFieldNoSync)
+	ctx := codegen.Parse(kdsFiles, target)
 
 	if len(kdsCommand.tmpl) > 0 && len(kdsCommand.out) > 0 {
 		codegen.WriteTemplate(ctx, kdsCommand.tmpl, kdsCommand.out)
 	}
 
-	if len(kdsCommand.kind) > 0 && len(kdsCommand.out) > 0 {
-		codegen.WriteTemplateFS(ctx, kdsCommand.kind, kdsCommand.out)
+	if len(kdsCommand.code) > 0 && len(kdsCommand.out) > 0 {
+		codegen.WriteTemplateFS(ctx, kdsCommand.code, kdsCommand.out)
 	}
 }
 
@@ -114,9 +117,9 @@ func init() {
 
 	// Cobra also supports local flags, which will only run
 	// when this action is called directly.
-	rootCmd.Flags().BoolP("toggle", "t", false, "Help message for toggle")
 	rootCmd.Flags().StringArrayVarP(&kdsCommand.kdsPaths, "kds_path", "I", []string{""}, "Specify the directory in which to search for imports. May be specified multiple times; directories will be searched in order. If not given, the current working directory is used.")
-	rootCmd.Flags().StringVar(&kdsCommand.kind, "kind", "", "Generate kind [go | cs].")
+	rootCmd.Flags().StringVarP(&kdsCommand.target, "target", "t", codegen.TargetClient, "Generate target [c | s | client | server].")
+	rootCmd.Flags().StringVarP(&kdsCommand.code, "code", "c", "", "Generate code [go | cs].")
+	rootCmd.Flags().StringVarP(&kdsCommand.out, "out", "o", "", "Generate file.")
 	rootCmd.Flags().StringVar(&kdsCommand.tmpl, "tmpl", "", "Template file.")
-	rootCmd.Flags().StringVar(&kdsCommand.out, "out", "", "Generate file.")
 }

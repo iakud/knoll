@@ -14,6 +14,7 @@ func visitKds(ctx *Context, filePath string, kdsCtx parser.IKdsContext) *Kds {
 	kds.Name = strings.TrimSuffix(filepath.Base(filePath), filepath.Ext(filePath))
 	kds.SourceFile = filePath
 	kds.Package = kdsCtx.PackageStatement().FullIdent().GetText()
+	kds.Target = ctx.target
 	for _, importStatement := range kdsCtx.AllImportStatement() {
 		kds.Imports = append(kds.Imports, visitImport(importStatement))
 	}

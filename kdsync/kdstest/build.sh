@@ -32,7 +32,7 @@ source ../../var.sh
 
 rm -rf kds/*.kds.cs kds/*.kds.go
 
-go run ../kdsgen --out=kds --kind=go kds/*.kds
-go run ../kdsgen --out=kds --kind=cs kds/*.kds
+go run ../kdsgen -t s -c go -o kds kds/*.kds
+go run ../kdsgen -t c -c cs -o kds kds/*.kds
 
 dotnet publish -c Release -o bin --use-current-runtime .

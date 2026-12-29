@@ -16,9 +16,10 @@ import (
 	"github.com/iakud/knoll/kdsync/kdsgen/tpls"
 )
 
-func Parse(kdsFiles []string, ignoreFieldNoSync bool) *Context {
+func Parse(kdsFiles []string, target string) *Context {
 	ctx := newContext()
-	ctx.ignoreFieldNoSync = ignoreFieldNoSync
+	ctx.ignoreFieldNoSync = target == TargetClient
+	ctx.target = target
 
 	for _, filePath := range kdsFiles {
 		kds := parseKds(ctx, filePath)
