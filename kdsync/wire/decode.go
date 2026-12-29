@@ -4,6 +4,14 @@ import (
 	"time"
 )
 
+func UnmarshalEnum[T ~int32](b []byte, wtyp Type) (T, int, error) {
+	var zero T
+	if wtyp != VarintType {
+		return zero, 0, ErrUnknown
+	}
+	return ConsumeEnum[T](b)
+}
+
 func UnmarshalMessage(b []byte, wtyp Type, m Unmarshaler) (int, error) {
 	if wtyp != BytesType {
 		return 0, ErrUnknown

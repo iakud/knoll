@@ -197,8 +197,7 @@ func (x *{{$MessageName}}) Marshal(b []byte) ([]byte, error) {
 		return b, err
 	}
 {{- else if eq .TypeKind "enum"}}
-	// FIXME: enum value
-	if b, err = wire.MarshalInt32(b, {{.Number}}, int32(x.xxx_hidden_{{.Name}})); err != nil {
+	if b, err = wire.MarshalEnum(b, {{.Number}}, x.xxx_hidden_{{.Name}}); err != nil {
 		return b, err
 	}
 {{- else}}
@@ -230,8 +229,7 @@ func (x *{{$MessageName}}) MarshalChange(b []byte) ([]byte, error) {
 			return b, err
 		}
 {{- else if eq .TypeKind "enum"}}
-		// FIXME: enum value
-		if b, err = wire.MarshalInt32(b, {{.Number}}, int32(x.xxx_hidden_{{.Name}})); err != nil {
+		if b, err = wire.MarshalEnum(b, {{.Number}}, x.xxx_hidden_{{.Name}}); err != nil {
 			return b, err
 		}
 {{- else}}
@@ -262,10 +260,15 @@ func (x *{{$MessageName}}) Unmarshal(b []byte) error {
 {{- else if eq .TypeKind "component"}}
 			valLen, err = wire.UnmarshalMessage(b[tagLen:], wtyp, x.xxx_hidden_{{.Name}})
 {{- else if eq .TypeKind "enum"}}
-			// FIXME: enum value
-			*(*int32)(&x.xxx_hidden_{{.Name}}), valLen, err = wire.UnmarshalInt32(b[tagLen:], wtyp)
+			var v {{.Type}}
+			if v, valLen, err = wire.UnmarshalEnum[{{.Type}}](b[tagLen:], wtyp); err == nil {
+				x.Set{{.Name}}(v)
+			}
 {{- else}}
-			x.xxx_hidden_{{.Name}}, valLen, err = wire.Unmarshal{{ucFirst .Type}}(b[tagLen:], wtyp)
+			var v {{template "FieldType" .}}
+			if v, valLen, err = wire.Unmarshal{{ucFirst .Type}}(b[tagLen:], wtyp); err == nil {
+				x.Set{{.Name}}(v)
+			}
 {{- end}}
 {{- end}}
 		}

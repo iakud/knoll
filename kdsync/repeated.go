@@ -244,6 +244,7 @@ func (x *RepeatedField[E]) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *RepeatedField[E]) Unmarshal(b []byte) error {
+	x.Clear()
 	for len(b) > 0 {
 		v, n, err := x.fieldCodec.Unmarshal(b)
 		if err != nil {
@@ -457,6 +458,7 @@ func (x *RepeatedEnum[E]) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *RepeatedEnum[E]) Unmarshal(b []byte) error {
+	x.Clear()
 	for len(b) > 0 {
 		v, n, err := wire.ConsumeEnum[E](b)
 		if err != nil {
@@ -719,6 +721,7 @@ func (x *RepeatedMessage[T, E]) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *RepeatedMessage[T, E]) Unmarshal(b []byte) error {
+	x.Clear()
 	for len(b) > 0 {
 		var v E = x.fieldType.New()
 		n, err := wire.ConsumeMessage(b, v)

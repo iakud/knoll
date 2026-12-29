@@ -601,8 +601,7 @@ func (x *AllType) Marshal(b []byte) ([]byte, error) {
 	if b, err = wire.MarshalEmpty(b, 18, x.xxx_hidden_EmptyVal); err != nil {
 		return b, err
 	}
-	// FIXME: enum value
-	if b, err = wire.MarshalInt32(b, 19, int32(x.xxx_hidden_EnumVal)); err != nil {
+	if b, err = wire.MarshalEnum(b, 19, x.xxx_hidden_EnumVal); err != nil {
 		return b, err
 	}
 	if b, err = wire.MarshalMessage(b, 20, x.xxx_hidden_ItemData); err != nil {
@@ -707,8 +706,7 @@ func (x *AllType) MarshalChange(b []byte) ([]byte, error) {
 		}
 	}
 	if x.dirty&(uint64(0x01)<<19) != 0 {
-		// FIXME: enum value
-		if b, err = wire.MarshalInt32(b, 19, int32(x.xxx_hidden_EnumVal)); err != nil {
+		if b, err = wire.MarshalEnum(b, 19, x.xxx_hidden_EnumVal); err != nil {
 			return b, err
 		}
 	}
@@ -730,44 +728,100 @@ func (x *AllType) Unmarshal(b []byte) error {
 		err = wire.ErrUnknown
 		switch num {
 		case 1:
-			x.xxx_hidden_Int32Val, valLen, err = wire.UnmarshalInt32(b[tagLen:], wtyp)
+			var v int32
+			if v, valLen, err = wire.UnmarshalInt32(b[tagLen:], wtyp); err == nil {
+				x.SetInt32Val(v)
+			}
 		case 2:
-			x.xxx_hidden_Int64Val, valLen, err = wire.UnmarshalInt64(b[tagLen:], wtyp)
+			var v int64
+			if v, valLen, err = wire.UnmarshalInt64(b[tagLen:], wtyp); err == nil {
+				x.SetInt64Val(v)
+			}
 		case 3:
-			x.xxx_hidden_Uint32Val, valLen, err = wire.UnmarshalUint32(b[tagLen:], wtyp)
+			var v uint32
+			if v, valLen, err = wire.UnmarshalUint32(b[tagLen:], wtyp); err == nil {
+				x.SetUint32Val(v)
+			}
 		case 4:
-			x.xxx_hidden_Uint64Val, valLen, err = wire.UnmarshalUint64(b[tagLen:], wtyp)
+			var v uint64
+			if v, valLen, err = wire.UnmarshalUint64(b[tagLen:], wtyp); err == nil {
+				x.SetUint64Val(v)
+			}
 		case 5:
-			x.xxx_hidden_Sint32Val, valLen, err = wire.UnmarshalSint32(b[tagLen:], wtyp)
+			var v int32
+			if v, valLen, err = wire.UnmarshalSint32(b[tagLen:], wtyp); err == nil {
+				x.SetSint32Val(v)
+			}
 		case 6:
-			x.xxx_hidden_Sint64Val, valLen, err = wire.UnmarshalSint64(b[tagLen:], wtyp)
+			var v int64
+			if v, valLen, err = wire.UnmarshalSint64(b[tagLen:], wtyp); err == nil {
+				x.SetSint64Val(v)
+			}
 		case 7:
-			x.xxx_hidden_Fixed32Val, valLen, err = wire.UnmarshalFixed32(b[tagLen:], wtyp)
+			var v uint32
+			if v, valLen, err = wire.UnmarshalFixed32(b[tagLen:], wtyp); err == nil {
+				x.SetFixed32Val(v)
+			}
 		case 8:
-			x.xxx_hidden_Fixed64Val, valLen, err = wire.UnmarshalFixed64(b[tagLen:], wtyp)
+			var v uint64
+			if v, valLen, err = wire.UnmarshalFixed64(b[tagLen:], wtyp); err == nil {
+				x.SetFixed64Val(v)
+			}
 		case 9:
-			x.xxx_hidden_Sfixed32Val, valLen, err = wire.UnmarshalSfixed32(b[tagLen:], wtyp)
+			var v int32
+			if v, valLen, err = wire.UnmarshalSfixed32(b[tagLen:], wtyp); err == nil {
+				x.SetSfixed32Val(v)
+			}
 		case 10:
-			x.xxx_hidden_Sfixed64Val, valLen, err = wire.UnmarshalSfixed64(b[tagLen:], wtyp)
+			var v int64
+			if v, valLen, err = wire.UnmarshalSfixed64(b[tagLen:], wtyp); err == nil {
+				x.SetSfixed64Val(v)
+			}
 		case 11:
-			x.xxx_hidden_FloatVal, valLen, err = wire.UnmarshalFloat(b[tagLen:], wtyp)
+			var v float32
+			if v, valLen, err = wire.UnmarshalFloat(b[tagLen:], wtyp); err == nil {
+				x.SetFloatVal(v)
+			}
 		case 12:
-			x.xxx_hidden_DoubleVal, valLen, err = wire.UnmarshalDouble(b[tagLen:], wtyp)
+			var v float64
+			if v, valLen, err = wire.UnmarshalDouble(b[tagLen:], wtyp); err == nil {
+				x.SetDoubleVal(v)
+			}
 		case 13:
-			x.xxx_hidden_BoolVal, valLen, err = wire.UnmarshalBool(b[tagLen:], wtyp)
+			var v bool
+			if v, valLen, err = wire.UnmarshalBool(b[tagLen:], wtyp); err == nil {
+				x.SetBoolVal(v)
+			}
 		case 14:
-			x.xxx_hidden_StringVal, valLen, err = wire.UnmarshalString(b[tagLen:], wtyp)
+			var v string
+			if v, valLen, err = wire.UnmarshalString(b[tagLen:], wtyp); err == nil {
+				x.SetStringVal(v)
+			}
 		case 15:
-			x.xxx_hidden_BytesVal, valLen, err = wire.UnmarshalBytes(b[tagLen:], wtyp)
+			var v []byte
+			if v, valLen, err = wire.UnmarshalBytes(b[tagLen:], wtyp); err == nil {
+				x.SetBytesVal(v)
+			}
 		case 16:
-			x.xxx_hidden_TimestampVal, valLen, err = wire.UnmarshalTimestamp(b[tagLen:], wtyp)
+			var v time.Time
+			if v, valLen, err = wire.UnmarshalTimestamp(b[tagLen:], wtyp); err == nil {
+				x.SetTimestampVal(v)
+			}
 		case 17:
-			x.xxx_hidden_DurationVal, valLen, err = wire.UnmarshalDuration(b[tagLen:], wtyp)
+			var v time.Duration
+			if v, valLen, err = wire.UnmarshalDuration(b[tagLen:], wtyp); err == nil {
+				x.SetDurationVal(v)
+			}
 		case 18:
-			x.xxx_hidden_EmptyVal, valLen, err = wire.UnmarshalEmpty(b[tagLen:], wtyp)
+			var v struct{}
+			if v, valLen, err = wire.UnmarshalEmpty(b[tagLen:], wtyp); err == nil {
+				x.SetEmptyVal(v)
+			}
 		case 19:
-			// FIXME: enum value
-			*(*int32)(&x.xxx_hidden_EnumVal), valLen, err = wire.UnmarshalInt32(b[tagLen:], wtyp)
+			var v ItemType
+			if v, valLen, err = wire.UnmarshalEnum[ItemType](b[tagLen:], wtyp); err == nil {
+				x.SetEnumVal(v)
+			}
 		case 20:
 			valLen, err = wire.UnmarshalMessage(b[tagLen:], wtyp, x.xxx_hidden_ItemData)
 		}

@@ -7,6 +7,12 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 )
 
+func MarshalEnum[T ~int32](b []byte, num Number, v T) ([]byte, error) {
+	b = protowire.AppendTag(b, num, protowire.VarintType)
+	b = AppendEnum(b, v)
+	return b, nil
+}
+
 func MarshalMessage(b []byte, num Number, m Marshaler) ([]byte, error) {
 	b = protowire.AppendTag(b, num, protowire.BytesType)
 	return AppendMessage(b, m)
@@ -21,6 +27,7 @@ func MarshalTimestamp(b []byte, num Number, v time.Time) ([]byte, error) {
 	b = protowire.AppendTag(b, num, protowire.BytesType)
 	return AppendTimestamp(b, v), nil
 }
+
 func MarshalDuration(b []byte, num Number, v time.Duration) ([]byte, error) {
 	b = protowire.AppendTag(b, num, protowire.BytesType)
 	return AppendDuration(b, v), nil

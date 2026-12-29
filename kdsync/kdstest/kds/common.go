@@ -118,11 +118,20 @@ func (x *ItemData) Unmarshal(b []byte) error {
 		err = wire.ErrUnknown
 		switch num {
 		case 1:
-			x.xxx_hidden_Id, valLen, err = wire.UnmarshalInt32(b[tagLen:], wtyp)
+			var v int32
+			if v, valLen, err = wire.UnmarshalInt32(b[tagLen:], wtyp); err == nil {
+				x.SetId(v)
+			}
 		case 2:
-			x.xxx_hidden_Name, valLen, err = wire.UnmarshalString(b[tagLen:], wtyp)
+			var v string
+			if v, valLen, err = wire.UnmarshalString(b[tagLen:], wtyp); err == nil {
+				x.SetName(v)
+			}
 		case 3:
-			x.xxx_hidden_Count, valLen, err = wire.UnmarshalInt32(b[tagLen:], wtyp)
+			var v int32
+			if v, valLen, err = wire.UnmarshalInt32(b[tagLen:], wtyp); err == nil {
+				x.SetCount(v)
+			}
 		}
 		if err == wire.ErrUnknown {
 			if valLen, err = wire.ConsumeFieldValue(num, wtyp, b[tagLen:]); err != nil {
