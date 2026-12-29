@@ -12,15 +12,15 @@ import (
 type ItemType int32
 
 const (
-	ItemType_ItemTypeNone ItemType = 0
+	ItemType_ItemTypeNone   ItemType = 0
 	ItemType_ItemTypeWeapon ItemType = 1
-	ItemType_ItemTypeArmor ItemType = 2
+	ItemType_ItemTypeArmor  ItemType = 2
 	ItemType_ItemTypePotion ItemType = 3
 )
 
 type ItemData struct {
-	xxx_hidden_Id int32
-	xxx_hidden_Name string
+	xxx_hidden_Id    int32
+	xxx_hidden_Name  string
 	xxx_hidden_Count int32
 
 	dirty        uint64

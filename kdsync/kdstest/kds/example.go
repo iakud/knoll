@@ -12,10 +12,10 @@ import (
 )
 
 type All struct {
-	id int64
+	id               int64
 	xxx_hidden_Types *AllType
 	xxx_hidden_Lists *AllList
-	xxx_hidden_Maps *AllMap
+	xxx_hidden_Maps  *AllMap
 
 	dirty        uint64
 	persistDirty uint64
@@ -26,9 +26,9 @@ func NewAll(id int64) *All {
 	x.id = id
 	x.dirty = 1
 	x.persistDirty = 1
-	x.setTypes(NewAllType())
-	x.setLists(NewAllList())
-	x.setMaps(NewAllMap())
+	x.initTypes()
+	x.initLists()
+	x.initMaps()
 	return x
 }
 
@@ -40,23 +40,12 @@ func (x *All) GetTypes() *AllType {
 	return x.xxx_hidden_Types
 }
 
-func (x *All) setTypes(v *AllType) {
-	if v != nil && v.checkDirtyParent() {
-		panic("the component should be removed from its original place first")
-	}
-	if v == x.xxx_hidden_Types {
-		return
-	}
-	if x.xxx_hidden_Types != nil {
-		x.xxx_hidden_Types.clearDirtyParent()
-	}
+func (x *All) initTypes() {
+	v := NewAllType()
 	x.xxx_hidden_Types = v
-
-	if v != nil {
-		v.setDirtyParent(func(t kdsync.DirtyType) {
-			x.updateDirty(uint64(0x01)<<1, t&kdsync.DirtyType_SyncAndPersist)
-		})
-	}
+	v.setDirtyParent(func(t kdsync.DirtyType) {
+		x.updateDirty(uint64(0x01)<<1, t&kdsync.DirtyType_SyncAndPersist)
+	})
 	x.updateDirty(uint64(0x01)<<1, kdsync.DirtyType_SyncAndPersist)
 }
 
@@ -64,23 +53,12 @@ func (x *All) GetLists() *AllList {
 	return x.xxx_hidden_Lists
 }
 
-func (x *All) setLists(v *AllList) {
-	if v != nil && v.checkDirtyParent() {
-		panic("the component should be removed from its original place first")
-	}
-	if v == x.xxx_hidden_Lists {
-		return
-	}
-	if x.xxx_hidden_Lists != nil {
-		x.xxx_hidden_Lists.clearDirtyParent()
-	}
+func (x *All) initLists() {
+	v := NewAllList()
 	x.xxx_hidden_Lists = v
-
-	if v != nil {
-		v.setDirtyParent(func(t kdsync.DirtyType) {
-			x.updateDirty(uint64(0x01)<<2, t&kdsync.DirtyType_SyncAndPersist)
-		})
-	}
+	v.setDirtyParent(func(t kdsync.DirtyType) {
+		x.updateDirty(uint64(0x01)<<2, t&kdsync.DirtyType_SyncAndPersist)
+	})
 	x.updateDirty(uint64(0x01)<<2, kdsync.DirtyType_SyncAndPersist)
 }
 
@@ -88,23 +66,12 @@ func (x *All) GetMaps() *AllMap {
 	return x.xxx_hidden_Maps
 }
 
-func (x *All) setMaps(v *AllMap) {
-	if v != nil && v.checkDirtyParent() {
-		panic("the component should be removed from its original place first")
-	}
-	if v == x.xxx_hidden_Maps {
-		return
-	}
-	if x.xxx_hidden_Maps != nil {
-		x.xxx_hidden_Maps.clearDirtyParent()
-	}
+func (x *All) initMaps() {
+	v := NewAllMap()
 	x.xxx_hidden_Maps = v
-
-	if v != nil {
-		v.setDirtyParent(func(t kdsync.DirtyType) {
-			x.updateDirty(uint64(0x01)<<3, t&kdsync.DirtyType_SyncAndPersist)
-		})
-	}
+	v.setDirtyParent(func(t kdsync.DirtyType) {
+		x.updateDirty(uint64(0x01)<<3, t&kdsync.DirtyType_SyncAndPersist)
+	})
 	x.updateDirty(uint64(0x01)<<3, kdsync.DirtyType_SyncAndPersist)
 }
 
@@ -259,26 +226,26 @@ func (x *All) String() string {
 }
 
 type AllType struct {
-	xxx_hidden_Int32Val int32
-	xxx_hidden_Int64Val int64
-	xxx_hidden_Uint32Val uint32
-	xxx_hidden_Uint64Val uint64
-	xxx_hidden_Sint32Val int32
-	xxx_hidden_Sint64Val int64
-	xxx_hidden_Fixed32Val uint32
-	xxx_hidden_Fixed64Val uint64
-	xxx_hidden_Sfixed32Val int32
-	xxx_hidden_Sfixed64Val int64
-	xxx_hidden_FloatVal float32
-	xxx_hidden_DoubleVal float64
-	xxx_hidden_BoolVal bool
-	xxx_hidden_StringVal string
-	xxx_hidden_BytesVal []byte
+	xxx_hidden_Int32Val     int32
+	xxx_hidden_Int64Val     int64
+	xxx_hidden_Uint32Val    uint32
+	xxx_hidden_Uint64Val    uint64
+	xxx_hidden_Sint32Val    int32
+	xxx_hidden_Sint64Val    int64
+	xxx_hidden_Fixed32Val   uint32
+	xxx_hidden_Fixed64Val   uint64
+	xxx_hidden_Sfixed32Val  int32
+	xxx_hidden_Sfixed64Val  int64
+	xxx_hidden_FloatVal     float32
+	xxx_hidden_DoubleVal    float64
+	xxx_hidden_BoolVal      bool
+	xxx_hidden_StringVal    string
+	xxx_hidden_BytesVal     []byte
 	xxx_hidden_TimestampVal time.Time
-	xxx_hidden_DurationVal time.Duration
-	xxx_hidden_EmptyVal struct{}
-	xxx_hidden_EnumVal ItemType
-	xxx_hidden_ItemData *ItemData
+	xxx_hidden_DurationVal  time.Duration
+	xxx_hidden_EmptyVal     struct{}
+	xxx_hidden_EnumVal      ItemType
+	xxx_hidden_ItemData     *ItemData
 
 	dirty        uint64
 	persistDirty uint64
@@ -289,7 +256,7 @@ func NewAllType() *AllType {
 	x := new(AllType)
 	x.dirty = 1
 	x.persistDirty = 1
-	x.setItemData(NewItemData())
+	x.initItemData()
 	return x
 }
 
@@ -525,23 +492,12 @@ func (x *AllType) GetItemData() *ItemData {
 	return x.xxx_hidden_ItemData
 }
 
-func (x *AllType) setItemData(v *ItemData) {
-	if v != nil && v.checkDirtyParent() {
-		panic("the component should be removed from its original place first")
-	}
-	if v == x.xxx_hidden_ItemData {
-		return
-	}
-	if x.xxx_hidden_ItemData != nil {
-		x.xxx_hidden_ItemData.clearDirtyParent()
-	}
+func (x *AllType) initItemData() {
+	v := NewItemData()
 	x.xxx_hidden_ItemData = v
-
-	if v != nil {
-		v.setDirtyParent(func(t kdsync.DirtyType) {
-			x.updateDirty(uint64(0x01)<<20, t&kdsync.DirtyType_SyncAndPersist)
-		})
-	}
+	v.setDirtyParent(func(t kdsync.DirtyType) {
+		x.updateDirty(uint64(0x01)<<20, t&kdsync.DirtyType_SyncAndPersist)
+	})
 	x.updateDirty(uint64(0x01)<<20, kdsync.DirtyType_SyncAndPersist)
 }
 
@@ -975,19 +931,19 @@ var message_AllType_type = kdsync.MessageType[AllType, *AllType]{
 }
 
 type AllList struct {
-	xxx_hidden_Int32List kdsync.RepeatedField[int32]
-	xxx_hidden_Uint32List kdsync.RepeatedField[uint32]
-	xxx_hidden_Int64List kdsync.RepeatedField[int64]
-	xxx_hidden_Uint64List kdsync.RepeatedField[uint64]
-	xxx_hidden_FloatList kdsync.RepeatedField[float32]
-	xxx_hidden_DoubleList kdsync.RepeatedField[float64]
-	xxx_hidden_BoolList kdsync.RepeatedField[bool]
-	xxx_hidden_StringList kdsync.RepeatedField[string]
+	xxx_hidden_Int32List     kdsync.RepeatedField[int32]
+	xxx_hidden_Uint32List    kdsync.RepeatedField[uint32]
+	xxx_hidden_Int64List     kdsync.RepeatedField[int64]
+	xxx_hidden_Uint64List    kdsync.RepeatedField[uint64]
+	xxx_hidden_FloatList     kdsync.RepeatedField[float32]
+	xxx_hidden_DoubleList    kdsync.RepeatedField[float64]
+	xxx_hidden_BoolList      kdsync.RepeatedField[bool]
+	xxx_hidden_StringList    kdsync.RepeatedField[string]
 	xxx_hidden_TimestampList kdsync.RepeatedField[time.Time]
-	xxx_hidden_DurationList kdsync.RepeatedField[time.Duration]
-	xxx_hidden_EmptyList kdsync.RepeatedField[struct{}]
-	xxx_hidden_EnumList kdsync.RepeatedEnum[ItemType]
-	xxx_hidden_ItemList kdsync.RepeatedMessage[ItemData, *ItemData]
+	xxx_hidden_DurationList  kdsync.RepeatedField[time.Duration]
+	xxx_hidden_EmptyList     kdsync.RepeatedField[struct{}]
+	xxx_hidden_EnumList      kdsync.RepeatedEnum[ItemType]
+	xxx_hidden_ItemList      kdsync.RepeatedMessage[ItemData, *ItemData]
 
 	dirty        uint64
 	persistDirty uint64
@@ -1508,20 +1464,20 @@ var message_AllList_type = kdsync.MessageType[AllList, *AllList]{
 }
 
 type AllMap struct {
-	xxx_hidden_Int32Int32Map kdsync.MapField[int32, int32]
-	xxx_hidden_Int64Int64Map kdsync.MapField[int64, int64]
-	xxx_hidden_Uint32Uint32Map kdsync.MapField[uint32, uint32]
-	xxx_hidden_Uint64Uint64Map kdsync.MapField[uint64, uint64]
-	xxx_hidden_BoolFloatMap kdsync.MapField[bool, float32]
-	xxx_hidden_StringDoubleMap kdsync.MapField[string, float64]
-	xxx_hidden_Int32BoolMap kdsync.MapField[int32, bool]
-	xxx_hidden_Int64StringMap kdsync.MapField[int64, string]
-	xxx_hidden_Uint32BytesMap kdsync.MapField[uint32, []byte]
+	xxx_hidden_Int32Int32Map      kdsync.MapField[int32, int32]
+	xxx_hidden_Int64Int64Map      kdsync.MapField[int64, int64]
+	xxx_hidden_Uint32Uint32Map    kdsync.MapField[uint32, uint32]
+	xxx_hidden_Uint64Uint64Map    kdsync.MapField[uint64, uint64]
+	xxx_hidden_BoolFloatMap       kdsync.MapField[bool, float32]
+	xxx_hidden_StringDoubleMap    kdsync.MapField[string, float64]
+	xxx_hidden_Int32BoolMap       kdsync.MapField[int32, bool]
+	xxx_hidden_Int64StringMap     kdsync.MapField[int64, string]
+	xxx_hidden_Uint32BytesMap     kdsync.MapField[uint32, []byte]
 	xxx_hidden_Uint64TimestampMap kdsync.MapField[uint64, time.Time]
-	xxx_hidden_BoolDurationMap kdsync.MapField[bool, time.Duration]
-	xxx_hidden_StringEmptyMap kdsync.MapField[string, struct{}]
-	xxx_hidden_Int32ItemTypeMap kdsync.MapEnum[int32, ItemType]
-	xxx_hidden_Int64ItemDataMap kdsync.MapMessage[int64, ItemData, *ItemData]
+	xxx_hidden_BoolDurationMap    kdsync.MapField[bool, time.Duration]
+	xxx_hidden_StringEmptyMap     kdsync.MapField[string, struct{}]
+	xxx_hidden_Int32ItemTypeMap   kdsync.MapEnum[int32, ItemType]
+	xxx_hidden_Int64ItemDataMap   kdsync.MapMessage[int64, ItemData, *ItemData]
 
 	dirty        uint64
 	persistDirty uint64

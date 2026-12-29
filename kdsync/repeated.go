@@ -516,6 +516,9 @@ func (x *RepeatedMessage[T, E]) Get(i int) E {
 }
 
 func (x *RepeatedMessage[T, E]) Set(i int, v E) {
+	if v == nil {
+		panic("the component should not be nil")
+	}
 	if v == x.data[i] {
 		return
 	}
@@ -533,6 +536,9 @@ func (x *RepeatedMessage[T, E]) Append(v ...E) {
 		return
 	}
 	for i := range v {
+		if v[i] == nil {
+			panic("the component should not be nil")
+		}
 		if x.fieldType.CheckDirtyParent(v[i]) {
 			panic("the component should be removed from its original place first")
 		}
@@ -576,6 +582,9 @@ func (x *RepeatedMessage[T, E]) Insert(i int, v ...E) {
 		return
 	}
 	for j := range v {
+		if v[j] == nil {
+			panic("the component should not be nil")
+		}
 		if x.fieldType.CheckDirtyParent(v[j]) {
 			panic("the component should be removed from its original place first")
 		}
@@ -624,6 +633,9 @@ func (x *RepeatedMessage[T, E]) Replace(i, j int, v ...E) {
 		return
 	}
 	for k := range v {
+		if v[k] == nil {
+			panic("the component should not be nil")
+		}
 		if x.fieldType.CheckDirtyParent(v[k]) {
 			panic("the component should be removed from its original place first")
 		}

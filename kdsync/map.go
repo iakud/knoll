@@ -751,6 +751,9 @@ func (x *MapMessage[K, T, V]) Get(k K) (V, bool) {
 }
 
 func (x *MapMessage[K, T, V]) Set(k K, v V) {
+	if v == nil {
+		panic("the component should not be nil")
+	}
 	e, ok := x.data[k]
 	if ok && e == v {
 		return

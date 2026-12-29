@@ -137,23 +137,12 @@ func (x *{{$MessageName}}) Get{{.Name}}() {{template "FieldType" .}} {
 	return x.xxx_hidden_{{.Name}}
 }
 
-func (x *{{$MessageName}}) set{{.Name}}(v *{{.Type}}) {
-	if v != nil && v.checkDirtyParent() {
-		panic("the component should be removed from its original place first")
-	}
-	if v == x.xxx_hidden_{{.Name}} {
-		return
-	}
-	if x.xxx_hidden_{{.Name}} != nil {
-		x.xxx_hidden_{{.Name}}.clearDirtyParent()
-	}
+func (x *{{$MessageName}}) init{{.Name}}() {
+	v := New{{.Type}}()
 	x.xxx_hidden_{{.Name}} = v
-
-	if v != nil {
-		v.setDirtyParent(func(t kdsync.DirtyType) {
-			x.updateDirty(uint64(0x01)<<{{.Number}}, t&{{template "DirtyType" .}})
-		})
-	}
+	v.setDirtyParent(func(t kdsync.DirtyType) {
+		x.updateDirty(uint64(0x01)<<{{.Number}}, t&{{template "DirtyType" .}})
+	})
 	x.updateDirty(uint64(0x01)<<{{.Number}}, {{template "DirtyType" .}})
 }
 {{- else}}
@@ -389,7 +378,7 @@ func New{{.Name}}(id int64) *{{.Name}} {
 {{- else if .Map}}
 	x.init{{.Name}}()
 {{- else if eq .TypeKind "component"}}
-	x.set{{.Name}}(New{{.Type}}())
+	x.init{{.Name}}()
 {{- end}}
 {{- end}}
 	return x
@@ -517,7 +506,7 @@ func New{{.Name}}() *{{.Name}} {
 {{- else if .Map}}
 	x.init{{.Name}}()
 {{- else if eq .TypeKind "component"}}
-	x.set{{.Name}}(New{{.Type}}())
+	x.init{{.Name}}()
 {{- end}}
 {{- end}}
 	return x
