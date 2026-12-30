@@ -24,7 +24,9 @@ namespace Kdsync
 
         private bool _changed;
 
-        private Action? _changedParent;
+        private bool _persistChanged;
+
+        private ChangedFunc? _changedParent;
 
         public event Action<Repeated<T>, ChangedEvent>? OnChanged;
 
@@ -75,7 +77,7 @@ namespace Kdsync
                     return;
 
                 array[index] = value;
-                UpdateChanged();
+                UpdateChanged(ChangedType.SyncAndPersist);
             }
         }
 
@@ -97,7 +99,7 @@ namespace Kdsync
             }
         }
 
-        public void Init(Action changedParent)
+        public void Init(ChangedFunc changedParent)
         {
             _changedParent = changedParent;
         }
@@ -151,13 +153,30 @@ namespace Kdsync
             }
         }
 
-        private void UpdateChanged()
+        private void UpdateChanged(ChangedType type)
         {
-            if (_changed)
-                return;
-
-            _changed = true;
-            _changedParent?.Invoke();
+            switch (type)
+            {
+                case ChangedType.Sync:
+                    if (_changed)
+                        return;
+                    _changed = true;
+                    _changedParent?.Invoke(ChangedType.Sync);
+                    break;
+                case ChangedType.Persist:
+                    if (_persistChanged)
+                        return;
+                    _persistChanged = true;
+                    _changedParent?.Invoke(ChangedType.Persist);
+                    break;
+                case ChangedType.SyncAndPersist:
+                    if (_changed && _persistChanged)
+                        return;
+                    _changed = true;
+                    _persistChanged = true;
+                    _changedParent?.Invoke(ChangedType.SyncAndPersist);
+                    break;
+            }
         }
 
         public void RaiseChanged()
@@ -174,6 +193,14 @@ namespace Kdsync
                 return;
 
             _changed = false;
+        }
+
+        public void ClearPersistChanged()
+        {
+            if (!_persistChanged)
+                return;
+
+            _persistChanged = false;
         }
 
         private void EnsureSize(int size)
@@ -200,7 +227,7 @@ namespace Kdsync
         {
             EnsureSize(count + 1);
             array[count++] = item;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public void Clear()
@@ -210,7 +237,7 @@ namespace Kdsync
 
             Array.Clear(array, 0, count);
             count = 0;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public bool Contains(T item)
@@ -233,7 +260,7 @@ namespace Kdsync
             count--;
             array[count] = default(T);
 
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
             return true;
         }
 
@@ -245,7 +272,7 @@ namespace Kdsync
                 EnsureSize(count + repeatedField.count);
                 Array.Copy(repeatedField.array, 0, array, count, repeatedField.count);
                 count += repeatedField.count;
-                UpdateChanged();
+                UpdateChanged(ChangedType.SyncAndPersist);
                 return;
             }
 
@@ -265,7 +292,7 @@ namespace Kdsync
                 EnsureSize(count + num);
                 collection.CopyTo(array, count);
                 count += num;
-                UpdateChanged();
+                UpdateChanged(ChangedType.SyncAndPersist);
                 return;
             }
 
@@ -295,7 +322,7 @@ namespace Kdsync
             EnsureSize(count + source.Length);
             source.CopyTo(array.AsSpan(count));
             count += source.Length;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public void Add(IEnumerable<T> values)
@@ -386,7 +413,7 @@ namespace Kdsync
             Array.Copy(array, index, array, index + 1, count - index);
             array[index] = item;
             count++;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public void RemoveAt(int index)
@@ -399,7 +426,7 @@ namespace Kdsync
             Array.Copy(array, index + 1, array, index, count - index - 1);
             count--;
             array[count] = default(T);
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public void Write(JsonWriter writer)
@@ -457,7 +484,7 @@ namespace Kdsync
             }
 
             count = targetCount;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         void ICollection.CopyTo(Array array, int index)

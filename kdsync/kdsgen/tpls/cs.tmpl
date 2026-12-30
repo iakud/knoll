@@ -35,6 +35,14 @@
 {{- end}}
 {{- end}}
 
+{{- define "ChangedType"}}
+{{- if and (not .NoSync) (not .NoPersist)}}Kdsync.ChangedType.SyncAndPersist
+{{- else if not .NoSync}}Kdsync.ChangedType.Sync
+{{- else if not .NoPersist}}Kdsync.ChangedType.Persist
+{{- else}}Kdsync.ChangedType.None
+{{- end}}
+{{- end}}
+
 {{- define "KeyCodec"}}
 {{- if eq .KeyType "bool"}}Kdsync.FieldCodec.ForBoolKey()
 {{- else if eq .KeyType "int32" "sint32" "sfixed32"}}Kdsync.FieldCodec.ForIntKey()
@@ -65,7 +73,7 @@
 {{- /*Protobuf reserved "Types" "Descriptor" "Equals" "ToString" "GetHashCode" "WriteTo" "Clone" "CalculateSize" "MergeFrom" "OnConstruction" "Parser"*/ -}}
 {{- if eq .Name .Def.Name}}{{.Name}}_
 {{- else if and (eq .Def.Kind "entity") (eq .Name "Id")}}{{.Name}}_
-{{- else if eq .Name "Equals" "ToString" "GetHashCode" "WriteTo" "Clone" "CalculateSize" "MergeFrom" "RaiseChanged" "ClearChanged" "UpdateChanged" "CheckChangedParent" "SetChangedParent" "ClearChangedParent" "ToByteArray" "WriteChangeTo" "CalculateChangeSize" "ToChangeByteArray"}}{{.Name}}_
+{{- else if eq .Name "Equals" "ToString" "GetHashCode" "WriteTo" "Clone" "CalculateSize" "MergeFrom" "RaiseChanged" "CheckChanged" "ClearChanged" "ClearPersistChanged" "CheckPersistChanged" "UpdateChanged" "CheckChangedParent" "SetChangedParent" "ClearChangedParent" "ToByteArray" "WriteChangeTo" "CalculateChangeSize" "ToChangeByteArray"}}{{.Name}}_
 {{- else}}{{.Name}}
 {{- end}}
 {{- end}}
@@ -123,8 +131,8 @@
 					return;
 				{{template "FieldName" .}}?.ClearChangedParent();
 				{{template "FieldName" .}} = value;
-				value?.SetChangedParent(() => UpdateChanged(0x01L << {{.Number}}));
-				UpdateChanged(0x01L << {{.Number}});
+				value?.SetChangedParent(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}));
+				UpdateChanged(0x01L << {{.Number}}, {{template "ChangedType" .}});
 			}
 		}
 {{- else}}
@@ -144,13 +152,15 @@
 					return;
 {{- end}}
 				{{template "FieldName" .}} = value;
-				UpdateChanged(0x01L << {{.Number}});
+				UpdateChanged(0x01L << {{.Number}}, {{template "ChangedType" .}});
 			}
 		}
 {{- end}}
 {{- end}}
 
 		private long _changed;
+
+		private long _persistChanged;
 
 		public event Action<{{$MessageName}}, EventChanged>? OnChanged;
 
@@ -170,6 +180,11 @@
 		public bool CheckChanged()
 		{
 			return _changed != 0;
+		}
+
+		public bool CheckPersistChanged()
+		{
+			return _persistChanged != 0;
 		}
 
 		public void RaiseChanged()
@@ -196,6 +211,7 @@
 			if (_changed == 0)
 				return;
 {{- range .Fields}}
+{{- if not .NoSync}}
 {{- if .Repeated}}
 			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
 				{{template "FieldName" .}}.ClearChanged();
@@ -207,7 +223,29 @@
 				{{template "FieldName" .}}.ClearChanged();
 {{- end}}
 {{- end}}
+{{- end}}
 			_changed = 0;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+{{- range .Fields}}
+{{- if not .NoPersist}}
+{{- if .Repeated}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- else if .Map}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- else if eq .TypeKind "component"}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- end}}
+{{- end}}
+{{- end}}
+			_persistChanged = 0;
 		}
 
 		public void MergeFrom(ref Kdsync.ParseContext ctx)
@@ -664,17 +702,18 @@
 		public {{.Name}}(long id)
 		{
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 			_id = id;
 {{- range .Fields}}
 {{- if .Repeated}}
 			{{template "FieldName" .}} = new {{template "RepeatedType" .}}();
-			{{template "FieldName" .}}.Init(() => UpdateChanged(0x01L << {{.Number}}));
+			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, {{.Type}}._messageType{{end}});
 {{- else if .Map}}
 			{{template "FieldName" .}} = new {{template "MapType" .}}();
-			{{template "FieldName" .}}.Init(() => UpdateChanged(0x01L << {{.Number}}));
+			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, {{.Type}}._messageType{{end}});
 {{- else if eq .TypeKind "component"}}
 			{{template "FieldName" .}} = new {{.Type}}();
-			{{template "FieldName" .}}.SetChangedParent(() => UpdateChanged(0x01L << {{.Number}}));
+			{{template "FieldName" .}}.SetChangedParent(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}));
 {{- else if eq .Type "string"}}
 			{{template "FieldName" .}} = string.Empty;
 {{- else if eq .Type "bytes"}}
@@ -692,9 +731,27 @@
 			MergeFrom(ref ctx);
 		}
 
-		private void UpdateChanged(long n)
+		private void UpdateChanged(long n, Kdsync.ChangedType type)
 		{
-			_changed |= n;
+			switch (type)
+			{
+				case Kdsync.ChangedType.Sync:
+					if ((_changed & n) == n)
+						return;
+					_changed |= n;
+					break;
+				case Kdsync.ChangedType.Persist:
+					if ((_persistChanged & n) == n)
+						return;
+					_persistChanged |= n;
+					break;
+				case Kdsync.ChangedType.SyncAndPersist:
+					if ((_changed & n) == n && (_persistChanged & n) == n)
+						return;
+					_changed |= n;
+					_persistChanged |= n;
+					break;
+			}
 		}
 
 		public override string ToString()
@@ -710,19 +767,25 @@
 {{- define "Component"}}
 	public class {{.Name}} : Kdsync.IMessage
 	{
+		internal static readonly Kdsync.MessageType<{{.Name}}> _messageType = new Kdsync.MessageType<{{.Name}}>(
+			(value, parent) => value.SetChangedParent(parent),
+			value => value.CheckChangedParent(),
+			value => value.ClearChangedParent());
+
 		public {{.Name}}()
 		{
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 {{- range .Fields}}
 {{- if .Repeated}}
 			{{template "FieldName" .}} = new {{template "RepeatedType" .}}();
-			{{template "FieldName" .}}.Init(() => UpdateChanged(0x01L << {{.Number}}));
+			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, {{.Type}}._messageType{{end}});
 {{- else if .Map}}
 			{{template "FieldName" .}} = new {{template "MapType" .}}();
-			{{template "FieldName" .}}.Init(() => UpdateChanged(0x01L << {{.Number}}));
+			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, {{.Type}}._messageType{{end}});
 {{- else if eq .TypeKind "component"}}
 			{{template "FieldName" .}} = new {{.Type}}();
-			{{template "FieldName" .}}.SetChangedParent(() => UpdateChanged(0x01L << {{.Number}}));
+			{{template "FieldName" .}}.SetChangedParent(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}));
 {{- else if eq .Type "string"}}
 			{{template "FieldName" .}} = string.Empty;
 {{- else if eq .Type "bytes"}}
@@ -733,7 +796,7 @@
 		}
 {{- template "Message" .}}
 
-		private Action? _changedParent;
+		private Kdsync.ChangedFunc? _changedParent;
 
 		public void MergeFrom(byte[] buffer)
 		{
@@ -742,27 +805,49 @@
 			MergeFrom(ref ctx);
 		}
 
-		private void UpdateChanged(long n)
+		private void UpdateChanged(long n, Kdsync.ChangedType type)
 		{
-			_changed |= n;
-			_changedParent?.Invoke();
+			switch (type)
+			{
+				case Kdsync.ChangedType.Sync:
+					if ((_changed & n) == n)
+						return;
+					_changed |= n;
+					break;
+				case Kdsync.ChangedType.Persist:
+					if ((_persistChanged & n) == n)
+						return;
+					_persistChanged |= n;
+					break;
+				case Kdsync.ChangedType.SyncAndPersist:
+					if ((_changed & n) == n && (_persistChanged & n) == n)
+						return;
+					_changed |= n;
+					_persistChanged |= n;
+					break;
+				default:
+					return;
+			}
+			_changedParent?.Invoke(type);
 		}
 
-		public bool CheckChangedParent()
+		internal bool CheckChangedParent()
 		{
 			return _changedParent != null;
 		}
 
-		public void SetChangedParent(Action changedParent)
+		internal void SetChangedParent(Kdsync.ChangedFunc changedParent)
 		{
 			_changedParent = changedParent;
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 		}
 
-		public void ClearChangedParent()
+		internal void ClearChangedParent()
 		{
 			_changedParent = null;
 			ClearChanged();
+			ClearPersistChanged();
 		}
 
 		public override string ToString()

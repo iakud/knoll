@@ -190,7 +190,13 @@ namespace Kdsync
 
         private readonly HashSet<TKey> _updates = new HashSet<TKey>(KeyEqualityComparer);
 
-        private Action? _changedParent;
+        private bool _persistClear = false;
+
+        private readonly HashSet<TKey> _persistDeletes = new HashSet<TKey>(KeyEqualityComparer);
+
+        private readonly HashSet<TKey> _persistUpdates = new HashSet<TKey>(KeyEqualityComparer);
+
+        private ChangedFunc? _changedParent;
 
         public event Action<Map<TKey, TValue>, ChangedEvent>? OnChanged;
 
@@ -221,13 +227,13 @@ namespace Kdsync
                         return;
 
                     value3.Value = value2;
-                    UpdatedChanged(key);
+                    UpdatedChanged(key, ChangedType.SyncAndPersist);
                     return;
                 }
 
                 value3 = list.AddLast(value2);
                 map[key] = value3;
-                UpdatedChanged(key);
+                UpdatedChanged(key, ChangedType.SyncAndPersist);
             }
         }
 
@@ -300,7 +306,7 @@ namespace Kdsync
             {
                 map.Remove(key);
                 value.List.Remove(value);
-                DeletedChanged(key);
+                DeletedChanged(key, ChangedType.SyncAndPersist);
                 return true;
             }
 
@@ -359,7 +365,7 @@ namespace Kdsync
 
             list.Clear();
             map.Clear();
-            ClearedChanged();
+            ClearedChanged(ChangedType.SyncAndPersist);
         }
 
         bool ICollection<KeyValuePair<TKey, TValue>>.Contains(KeyValuePair<TKey, TValue> item)
@@ -388,7 +394,7 @@ namespace Kdsync
             {
                 map.Remove(item.Key);
                 value.List.Remove(value);
-                DeletedChanged(item.Key);
+                DeletedChanged(item.Key, ChangedType.SyncAndPersist);
                 return true;
             }
 
@@ -451,7 +457,7 @@ namespace Kdsync
             return true;
         }
 
-        public void Init(Action changedParent)
+        public void Init(ChangedFunc changedParent)
         {
             _changedParent = changedParent;
         }
@@ -668,35 +674,98 @@ namespace Kdsync
             }
         }
 
-        private void ClearedChanged()
+        private void ClearedChanged(ChangedType type)
         {
-            if (_clear && _deletes.Count == 0 && _updates.Count == 0)
-                return;
-
-            _clear = true;
-            _updates.Clear();
-            _deletes.Clear();
-            _changedParent?.Invoke();
+            switch (type)
+            {
+                case ChangedType.Sync:
+                    if (_clear && _deletes.Count == 0 && _updates.Count == 0)
+                        return;
+                    _clear = true;
+                    _updates.Clear();
+                    _deletes.Clear();
+                    _changedParent?.Invoke(ChangedType.Sync);
+                    break;
+                case ChangedType.Persist:
+                    if (_persistClear && _persistDeletes.Count == 0 && _persistUpdates.Count == 0)
+                        return;
+                    _persistClear = true;
+                    _persistUpdates.Clear();
+                    _persistDeletes.Clear();
+                    _changedParent?.Invoke(ChangedType.Persist);
+                    break;
+                case ChangedType.SyncAndPersist:
+                    if (_clear && _persistClear && _deletes.Count == 0 && _updates.Count == 0 && _persistDeletes.Count == 0 && _persistUpdates.Count == 0)
+                        return;
+                    _clear = true;
+                    _updates.Clear();
+                    _deletes.Clear();
+                    _persistClear = true;
+                    _persistUpdates.Clear();
+                    _persistDeletes.Clear();
+                    _changedParent?.Invoke(ChangedType.SyncAndPersist);
+                    break;
+            }
         }
 
-        private void UpdatedChanged(TKey key)
+        private void UpdatedChanged(TKey key, ChangedType type)
         {
-            if (_updates.Contains(key))
-                return;
-
-            _updates.Add(key);
-            _deletes.Remove(key);
-            _changedParent?.Invoke();
+            switch (type)
+            {
+                case ChangedType.Sync:
+                    if (_updates.Contains(key))
+                        return;
+                    _updates.Add(key);
+                    _deletes.Remove(key);
+                    _changedParent?.Invoke(ChangedType.Sync);
+                    break;
+                case ChangedType.Persist:
+                    if (_persistUpdates.Contains(key))
+                        return;
+                    _persistUpdates.Add(key);
+                    _persistDeletes.Remove(key);
+                    _changedParent?.Invoke(ChangedType.Persist);
+                    break;
+                case ChangedType.SyncAndPersist:
+                    if (_updates.Contains(key) && _persistUpdates.Contains(key))
+                        return;
+                    _updates.Add(key);
+                    _deletes.Remove(key);
+                    _persistUpdates.Add(key);
+                    _persistDeletes.Remove(key);
+                    _changedParent?.Invoke(ChangedType.SyncAndPersist);
+                    break;
+            }
         }
 
-        private void DeletedChanged(TKey key)
+        private void DeletedChanged(TKey key, ChangedType type)
         {
-            if (_deletes.Contains(key))
-                return;
-
-            _updates.Remove(key);
-            _deletes.Add(key);
-            _changedParent?.Invoke();
+            switch (type)
+            {
+                case ChangedType.Sync:
+                    if (_deletes.Contains(key))
+                        return;
+                    _updates.Remove(key);
+                    _deletes.Add(key);
+                    _changedParent?.Invoke(ChangedType.Sync);
+                    break;
+                case ChangedType.Persist:
+                    if (_persistDeletes.Contains(key))
+                        return;
+                    _persistUpdates.Remove(key);
+                    _persistDeletes.Add(key);
+                    _changedParent?.Invoke(ChangedType.Persist);
+                    break;
+                case ChangedType.SyncAndPersist:
+                    if (_deletes.Contains(key) && _persistDeletes.Contains(key))
+                        return;
+                    _updates.Remove(key);
+                    _deletes.Add(key);
+                    _persistUpdates.Remove(key);
+                    _persistDeletes.Add(key);
+                    _changedParent?.Invoke(ChangedType.SyncAndPersist);
+                    break;
+            }
         }
 
         public void RaiseChanged()
@@ -715,6 +784,16 @@ namespace Kdsync
             _clear = false;
             _deletes.Clear();
             _updates.Clear();
+        }
+
+        public void ClearPersistChanged()
+        {
+            if (!_persistClear && _persistDeletes.Count == 0 && _persistUpdates.Count == 0)
+                return;
+
+            _persistClear = false;
+            _persistDeletes.Clear();
+            _persistUpdates.Clear();
         }
 
         internal IEnumerable<KeyValuePair<TKey, TValue>> GetSortedListCopy(IEnumerable<KeyValuePair<TKey, TValue>> listToSort)

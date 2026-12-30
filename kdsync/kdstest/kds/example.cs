@@ -13,13 +13,14 @@ namespace Kds
 		public All(long id)
 		{
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 			_id = id;
 			types_ = new AllType();
-			types_.SetChangedParent(() => UpdateChanged(0x01L << 1));
+			types_.SetChangedParent(type => UpdateChanged(0x01L << 1, type & Kdsync.ChangedType.SyncAndPersist));
 			lists_ = new AllList();
-			lists_.SetChangedParent(() => UpdateChanged(0x01L << 2));
+			lists_.SetChangedParent(type => UpdateChanged(0x01L << 2, type & Kdsync.ChangedType.SyncAndPersist));
 			maps_ = new AllMap();
-			maps_.SetChangedParent(() => UpdateChanged(0x01L << 3));
+			maps_.SetChangedParent(type => UpdateChanged(0x01L << 3, type & Kdsync.ChangedType.SyncAndPersist));
 		}
 
 		private AllType types_;
@@ -35,8 +36,8 @@ namespace Kds
 					return;
 				types_?.ClearChangedParent();
 				types_ = value;
-				value?.SetChangedParent(() => UpdateChanged(0x01L << 1));
-				UpdateChanged(0x01L << 1);
+				value?.SetChangedParent(type => UpdateChanged(0x01L << 1, type & Kdsync.ChangedType.SyncAndPersist));
+				UpdateChanged(0x01L << 1, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -53,8 +54,8 @@ namespace Kds
 					return;
 				lists_?.ClearChangedParent();
 				lists_ = value;
-				value?.SetChangedParent(() => UpdateChanged(0x01L << 2));
-				UpdateChanged(0x01L << 2);
+				value?.SetChangedParent(type => UpdateChanged(0x01L << 2, type & Kdsync.ChangedType.SyncAndPersist));
+				UpdateChanged(0x01L << 2, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -71,12 +72,14 @@ namespace Kds
 					return;
 				maps_?.ClearChangedParent();
 				maps_ = value;
-				value?.SetChangedParent(() => UpdateChanged(0x01L << 3));
-				UpdateChanged(0x01L << 3);
+				value?.SetChangedParent(type => UpdateChanged(0x01L << 3, type & Kdsync.ChangedType.SyncAndPersist));
+				UpdateChanged(0x01L << 3, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
 		private long _changed;
+
+		private long _persistChanged;
 
 		public event Action<All, EventChanged>? OnChanged;
 
@@ -96,6 +99,11 @@ namespace Kds
 		public bool CheckChanged()
 		{
 			return _changed != 0;
+		}
+
+		public bool CheckPersistChanged()
+		{
+			return _persistChanged != 0;
 		}
 
 		public void RaiseChanged()
@@ -122,6 +130,19 @@ namespace Kds
 			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 3)) != 0)
 				maps_.ClearChanged();
 			_changed = 0;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 1)) != 0)
+				types_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 2)) != 0)
+				lists_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 3)) != 0)
+				maps_.ClearPersistChanged();
+			_persistChanged = 0;
 		}
 
 		public void MergeFrom(ref Kdsync.ParseContext ctx)
@@ -255,9 +276,27 @@ namespace Kds
 			MergeFrom(ref ctx);
 		}
 
-		private void UpdateChanged(long n)
+		private void UpdateChanged(long n, Kdsync.ChangedType type)
 		{
-			_changed |= n;
+			switch (type)
+			{
+				case Kdsync.ChangedType.Sync:
+					if ((_changed & n) == n)
+						return;
+					_changed |= n;
+					break;
+				case Kdsync.ChangedType.Persist:
+					if ((_persistChanged & n) == n)
+						return;
+					_persistChanged |= n;
+					break;
+				case Kdsync.ChangedType.SyncAndPersist:
+					if ((_changed & n) == n && (_persistChanged & n) == n)
+						return;
+					_changed |= n;
+					_persistChanged |= n;
+					break;
+			}
 		}
 
 		public override string ToString()
@@ -270,13 +309,19 @@ namespace Kds
 
 	public class AllType : Kdsync.IMessage
 	{
+		internal static readonly Kdsync.MessageType<AllType> _messageType = new Kdsync.MessageType<AllType>(
+			(value, parent) => value.SetChangedParent(parent),
+			value => value.CheckChangedParent(),
+			value => value.ClearChangedParent());
+
 		public AllType()
 		{
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 			stringVal_ = string.Empty;
 			bytesVal_ = new byte[0];
 			itemData_ = new ItemData();
-			itemData_.SetChangedParent(() => UpdateChanged(0x01L << 20));
+			itemData_.SetChangedParent(type => UpdateChanged(0x01L << 20, type & Kdsync.ChangedType.SyncAndPersist));
 		}
 
 		private int int32Val_;
@@ -288,7 +333,7 @@ namespace Kds
 				if (int32Val_ == value)
 					return;
 				int32Val_ = value;
-				UpdateChanged(0x01L << 1);
+				UpdateChanged(0x01L << 1, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -301,7 +346,7 @@ namespace Kds
 				if (int64Val_ == value)
 					return;
 				int64Val_ = value;
-				UpdateChanged(0x01L << 2);
+				UpdateChanged(0x01L << 2, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -314,7 +359,7 @@ namespace Kds
 				if (uint32Val_ == value)
 					return;
 				uint32Val_ = value;
-				UpdateChanged(0x01L << 3);
+				UpdateChanged(0x01L << 3, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -327,7 +372,7 @@ namespace Kds
 				if (uint64Val_ == value)
 					return;
 				uint64Val_ = value;
-				UpdateChanged(0x01L << 4);
+				UpdateChanged(0x01L << 4, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -340,7 +385,7 @@ namespace Kds
 				if (sint64Val_ == value)
 					return;
 				sint64Val_ = value;
-				UpdateChanged(0x01L << 6);
+				UpdateChanged(0x01L << 6, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -353,7 +398,7 @@ namespace Kds
 				if (fixed32Val_ == value)
 					return;
 				fixed32Val_ = value;
-				UpdateChanged(0x01L << 7);
+				UpdateChanged(0x01L << 7, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -366,7 +411,7 @@ namespace Kds
 				if (fixed64Val_ == value)
 					return;
 				fixed64Val_ = value;
-				UpdateChanged(0x01L << 8);
+				UpdateChanged(0x01L << 8, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -379,7 +424,7 @@ namespace Kds
 				if (sfixed32Val_ == value)
 					return;
 				sfixed32Val_ = value;
-				UpdateChanged(0x01L << 9);
+				UpdateChanged(0x01L << 9, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -392,7 +437,7 @@ namespace Kds
 				if (sfixed64Val_ == value)
 					return;
 				sfixed64Val_ = value;
-				UpdateChanged(0x01L << 10);
+				UpdateChanged(0x01L << 10, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -405,7 +450,7 @@ namespace Kds
 				if (floatVal_ == value)
 					return;
 				floatVal_ = value;
-				UpdateChanged(0x01L << 11);
+				UpdateChanged(0x01L << 11, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -418,7 +463,7 @@ namespace Kds
 				if (doubleVal_ == value)
 					return;
 				doubleVal_ = value;
-				UpdateChanged(0x01L << 12);
+				UpdateChanged(0x01L << 12, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -431,7 +476,7 @@ namespace Kds
 				if (boolVal_ == value)
 					return;
 				boolVal_ = value;
-				UpdateChanged(0x01L << 13);
+				UpdateChanged(0x01L << 13, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -444,7 +489,7 @@ namespace Kds
 				if (stringVal_ == value)
 					return;
 				stringVal_ = value;
-				UpdateChanged(0x01L << 14);
+				UpdateChanged(0x01L << 14, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -459,7 +504,7 @@ namespace Kds
 				if (ReferenceEquals(value, bytesVal_))
 					return;
 				bytesVal_ = value;
-				UpdateChanged(0x01L << 15);
+				UpdateChanged(0x01L << 15, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -472,7 +517,7 @@ namespace Kds
 				if (timestampVal_ == value)
 					return;
 				timestampVal_ = value;
-				UpdateChanged(0x01L << 16);
+				UpdateChanged(0x01L << 16, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -485,7 +530,7 @@ namespace Kds
 				if (durationVal_ == value)
 					return;
 				durationVal_ = value;
-				UpdateChanged(0x01L << 17);
+				UpdateChanged(0x01L << 17, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -498,7 +543,7 @@ namespace Kds
 				if (emptyVal_ == value)
 					return;
 				emptyVal_ = value;
-				UpdateChanged(0x01L << 18);
+				UpdateChanged(0x01L << 18, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -511,7 +556,7 @@ namespace Kds
 				if (enumVal_ == value)
 					return;
 				enumVal_ = value;
-				UpdateChanged(0x01L << 19);
+				UpdateChanged(0x01L << 19, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -528,12 +573,14 @@ namespace Kds
 					return;
 				itemData_?.ClearChangedParent();
 				itemData_ = value;
-				value?.SetChangedParent(() => UpdateChanged(0x01L << 20));
-				UpdateChanged(0x01L << 20);
+				value?.SetChangedParent(type => UpdateChanged(0x01L << 20, type & Kdsync.ChangedType.SyncAndPersist));
+				UpdateChanged(0x01L << 20, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
 		private long _changed;
+
+		private long _persistChanged;
 
 		public event Action<AllType, EventChanged>? OnChanged;
 
@@ -571,6 +618,11 @@ namespace Kds
 			return _changed != 0;
 		}
 
+		public bool CheckPersistChanged()
+		{
+			return _persistChanged != 0;
+		}
+
 		public void RaiseChanged()
 		{
 			if (_changed == 0)
@@ -587,6 +639,15 @@ namespace Kds
 			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 20)) != 0)
 				itemData_.ClearChanged();
 			_changed = 0;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 20)) != 0)
+				itemData_.ClearPersistChanged();
+			_persistChanged = 0;
 		}
 
 		public void MergeFrom(ref Kdsync.ParseContext ctx)
@@ -1001,7 +1062,7 @@ namespace Kds
 			return buffer;
 		}
 
-		private Action? _changedParent;
+		private Kdsync.ChangedFunc? _changedParent;
 
 		public void MergeFrom(byte[] buffer)
 		{
@@ -1010,27 +1071,49 @@ namespace Kds
 			MergeFrom(ref ctx);
 		}
 
-		private void UpdateChanged(long n)
+		private void UpdateChanged(long n, Kdsync.ChangedType type)
 		{
-			_changed |= n;
-			_changedParent?.Invoke();
+			switch (type)
+			{
+				case Kdsync.ChangedType.Sync:
+					if ((_changed & n) == n)
+						return;
+					_changed |= n;
+					break;
+				case Kdsync.ChangedType.Persist:
+					if ((_persistChanged & n) == n)
+						return;
+					_persistChanged |= n;
+					break;
+				case Kdsync.ChangedType.SyncAndPersist:
+					if ((_changed & n) == n && (_persistChanged & n) == n)
+						return;
+					_changed |= n;
+					_persistChanged |= n;
+					break;
+				default:
+					return;
+			}
+			_changedParent?.Invoke(type);
 		}
 
-		public bool CheckChangedParent()
+		internal bool CheckChangedParent()
 		{
 			return _changedParent != null;
 		}
 
-		public void SetChangedParent(Action changedParent)
+		internal void SetChangedParent(Kdsync.ChangedFunc changedParent)
 		{
 			_changedParent = changedParent;
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 		}
 
-		public void ClearChangedParent()
+		internal void ClearChangedParent()
 		{
 			_changedParent = null;
 			ClearChanged();
+			ClearPersistChanged();
 		}
 
 		public override string ToString()
@@ -1043,35 +1126,41 @@ namespace Kds
 
 	public class AllList : Kdsync.IMessage
 	{
+		internal static readonly Kdsync.MessageType<AllList> _messageType = new Kdsync.MessageType<AllList>(
+			(value, parent) => value.SetChangedParent(parent),
+			value => value.CheckChangedParent(),
+			value => value.ClearChangedParent());
+
 		public AllList()
 		{
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 			int32List_ = new Kdsync.Repeated<int>();
-			int32List_.Init(() => UpdateChanged(0x01L << 1));
+			int32List_.Init(type => UpdateChanged(0x01L << 1, type & Kdsync.ChangedType.SyncAndPersist));
 			uint32List_ = new Kdsync.Repeated<uint>();
-			uint32List_.Init(() => UpdateChanged(0x01L << 2));
+			uint32List_.Init(type => UpdateChanged(0x01L << 2, type & Kdsync.ChangedType.SyncAndPersist));
 			int64List_ = new Kdsync.Repeated<long>();
-			int64List_.Init(() => UpdateChanged(0x01L << 3));
+			int64List_.Init(type => UpdateChanged(0x01L << 3, type & Kdsync.ChangedType.SyncAndPersist));
 			uint64List_ = new Kdsync.Repeated<ulong>();
-			uint64List_.Init(() => UpdateChanged(0x01L << 4));
+			uint64List_.Init(type => UpdateChanged(0x01L << 4, type & Kdsync.ChangedType.SyncAndPersist));
 			floatList_ = new Kdsync.Repeated<float>();
-			floatList_.Init(() => UpdateChanged(0x01L << 5));
+			floatList_.Init(type => UpdateChanged(0x01L << 5, type & Kdsync.ChangedType.Sync));
 			doubleList_ = new Kdsync.Repeated<double>();
-			doubleList_.Init(() => UpdateChanged(0x01L << 6));
+			doubleList_.Init(type => UpdateChanged(0x01L << 6, type & Kdsync.ChangedType.SyncAndPersist));
 			boolList_ = new Kdsync.Repeated<bool>();
-			boolList_.Init(() => UpdateChanged(0x01L << 7));
+			boolList_.Init(type => UpdateChanged(0x01L << 7, type & Kdsync.ChangedType.SyncAndPersist));
 			stringList_ = new Kdsync.Repeated<string>();
-			stringList_.Init(() => UpdateChanged(0x01L << 8));
+			stringList_.Init(type => UpdateChanged(0x01L << 8, type & Kdsync.ChangedType.SyncAndPersist));
 			timestampList_ = new Kdsync.Repeated<Kdsync.Timestamp>();
-			timestampList_.Init(() => UpdateChanged(0x01L << 9));
+			timestampList_.Init(type => UpdateChanged(0x01L << 9, type & Kdsync.ChangedType.SyncAndPersist));
 			durationList_ = new Kdsync.Repeated<Kdsync.Duration>();
-			durationList_.Init(() => UpdateChanged(0x01L << 10));
+			durationList_.Init(type => UpdateChanged(0x01L << 10, type & Kdsync.ChangedType.SyncAndPersist));
 			emptyList_ = new Kdsync.Repeated<Kdsync.Empty>();
-			emptyList_.Init(() => UpdateChanged(0x01L << 11));
+			emptyList_.Init(type => UpdateChanged(0x01L << 11, type & Kdsync.ChangedType.SyncAndPersist));
 			enumList_ = new Kdsync.Repeated<ItemType>();
-			enumList_.Init(() => UpdateChanged(0x01L << 12));
+			enumList_.Init(type => UpdateChanged(0x01L << 12, type & Kdsync.ChangedType.SyncAndPersist));
 			itemList_ = new Kdsync.RepeatedMessage<ItemData>();
-			itemList_.Init(() => UpdateChanged(0x01L << 13));
+			itemList_.Init(type => UpdateChanged(0x01L << 13, type & Kdsync.ChangedType.SyncAndPersist), ItemData._messageType);
 		}
 
 		private static readonly Kdsync.FieldCodec<int> _list_int32List__codec = Kdsync.FieldCodec.ForIntValue();
@@ -1128,6 +1217,8 @@ namespace Kds
 
 		private long _changed;
 
+		private long _persistChanged;
+
 		public event Action<AllList, EventChanged>? OnChanged;
 
 		public struct EventChanged
@@ -1156,6 +1247,11 @@ namespace Kds
 		public bool CheckChanged()
 		{
 			return _changed != 0;
+		}
+
+		public bool CheckPersistChanged()
+		{
+			return _persistChanged != 0;
 		}
 
 		public void RaiseChanged()
@@ -1222,6 +1318,37 @@ namespace Kds
 			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 13)) != 0)
 				itemList_.ClearChanged();
 			_changed = 0;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 1)) != 0)
+				int32List_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 2)) != 0)
+				uint32List_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 3)) != 0)
+				int64List_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 4)) != 0)
+				uint64List_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 6)) != 0)
+				doubleList_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 7)) != 0)
+				boolList_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 8)) != 0)
+				stringList_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 9)) != 0)
+				timestampList_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 10)) != 0)
+				durationList_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 11)) != 0)
+				emptyList_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 12)) != 0)
+				enumList_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 13)) != 0)
+				itemList_.ClearPersistChanged();
+			_persistChanged = 0;
 		}
 
 		public void MergeFrom(ref Kdsync.ParseContext ctx)
@@ -1554,7 +1681,7 @@ namespace Kds
 			return buffer;
 		}
 
-		private Action? _changedParent;
+		private Kdsync.ChangedFunc? _changedParent;
 
 		public void MergeFrom(byte[] buffer)
 		{
@@ -1563,27 +1690,49 @@ namespace Kds
 			MergeFrom(ref ctx);
 		}
 
-		private void UpdateChanged(long n)
+		private void UpdateChanged(long n, Kdsync.ChangedType type)
 		{
-			_changed |= n;
-			_changedParent?.Invoke();
+			switch (type)
+			{
+				case Kdsync.ChangedType.Sync:
+					if ((_changed & n) == n)
+						return;
+					_changed |= n;
+					break;
+				case Kdsync.ChangedType.Persist:
+					if ((_persistChanged & n) == n)
+						return;
+					_persistChanged |= n;
+					break;
+				case Kdsync.ChangedType.SyncAndPersist:
+					if ((_changed & n) == n && (_persistChanged & n) == n)
+						return;
+					_changed |= n;
+					_persistChanged |= n;
+					break;
+				default:
+					return;
+			}
+			_changedParent?.Invoke(type);
 		}
 
-		public bool CheckChangedParent()
+		internal bool CheckChangedParent()
 		{
 			return _changedParent != null;
 		}
 
-		public void SetChangedParent(Action changedParent)
+		internal void SetChangedParent(Kdsync.ChangedFunc changedParent)
 		{
 			_changedParent = changedParent;
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 		}
 
-		public void ClearChangedParent()
+		internal void ClearChangedParent()
 		{
 			_changedParent = null;
 			ClearChanged();
+			ClearPersistChanged();
 		}
 
 		public override string ToString()
@@ -1596,35 +1745,41 @@ namespace Kds
 
 	public class AllMap : Kdsync.IMessage
 	{
+		internal static readonly Kdsync.MessageType<AllMap> _messageType = new Kdsync.MessageType<AllMap>(
+			(value, parent) => value.SetChangedParent(parent),
+			value => value.CheckChangedParent(),
+			value => value.ClearChangedParent());
+
 		public AllMap()
 		{
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 			int32Int32Map_ = new Kdsync.Map<int, int>();
-			int32Int32Map_.Init(() => UpdateChanged(0x01L << 1));
+			int32Int32Map_.Init(type => UpdateChanged(0x01L << 1, type & Kdsync.ChangedType.SyncAndPersist));
 			int64Int64Map_ = new Kdsync.Map<long, long>();
-			int64Int64Map_.Init(() => UpdateChanged(0x01L << 2));
+			int64Int64Map_.Init(type => UpdateChanged(0x01L << 2, type & Kdsync.ChangedType.SyncAndPersist));
 			uint64Uint64Map_ = new Kdsync.Map<ulong, ulong>();
-			uint64Uint64Map_.Init(() => UpdateChanged(0x01L << 4));
+			uint64Uint64Map_.Init(type => UpdateChanged(0x01L << 4, type & Kdsync.ChangedType.SyncAndPersist));
 			boolFloatMap_ = new Kdsync.Map<bool, float>();
-			boolFloatMap_.Init(() => UpdateChanged(0x01L << 5));
+			boolFloatMap_.Init(type => UpdateChanged(0x01L << 5, type & Kdsync.ChangedType.SyncAndPersist));
 			stringDoubleMap_ = new Kdsync.Map<string, double>();
-			stringDoubleMap_.Init(() => UpdateChanged(0x01L << 6));
+			stringDoubleMap_.Init(type => UpdateChanged(0x01L << 6, type & Kdsync.ChangedType.SyncAndPersist));
 			int32BoolMap_ = new Kdsync.Map<int, bool>();
-			int32BoolMap_.Init(() => UpdateChanged(0x01L << 7));
+			int32BoolMap_.Init(type => UpdateChanged(0x01L << 7, type & Kdsync.ChangedType.SyncAndPersist));
 			int64StringMap_ = new Kdsync.Map<long, string>();
-			int64StringMap_.Init(() => UpdateChanged(0x01L << 8));
+			int64StringMap_.Init(type => UpdateChanged(0x01L << 8, type & Kdsync.ChangedType.SyncAndPersist));
 			uint32BytesMap_ = new Kdsync.Map<uint, byte[]>();
-			uint32BytesMap_.Init(() => UpdateChanged(0x01L << 9));
+			uint32BytesMap_.Init(type => UpdateChanged(0x01L << 9, type & Kdsync.ChangedType.SyncAndPersist));
 			uint64TimestampMap_ = new Kdsync.Map<ulong, Kdsync.Timestamp>();
-			uint64TimestampMap_.Init(() => UpdateChanged(0x01L << 10));
+			uint64TimestampMap_.Init(type => UpdateChanged(0x01L << 10, type & Kdsync.ChangedType.SyncAndPersist));
 			boolDurationMap_ = new Kdsync.Map<bool, Kdsync.Duration>();
-			boolDurationMap_.Init(() => UpdateChanged(0x01L << 11));
+			boolDurationMap_.Init(type => UpdateChanged(0x01L << 11, type & Kdsync.ChangedType.SyncAndPersist));
 			stringEmptyMap_ = new Kdsync.Map<string, Kdsync.Empty>();
-			stringEmptyMap_.Init(() => UpdateChanged(0x01L << 12));
+			stringEmptyMap_.Init(type => UpdateChanged(0x01L << 12, type & Kdsync.ChangedType.SyncAndPersist));
 			int32ItemTypeMap_ = new Kdsync.Map<int, ItemType>();
-			int32ItemTypeMap_.Init(() => UpdateChanged(0x01L << 13));
+			int32ItemTypeMap_.Init(type => UpdateChanged(0x01L << 13, type & Kdsync.ChangedType.SyncAndPersist));
 			int64ItemDataMap_ = new Kdsync.MapMessage<long, ItemData>();
-			int64ItemDataMap_.Init(() => UpdateChanged(0x01L << 14));
+			int64ItemDataMap_.Init(type => UpdateChanged(0x01L << 14, type & Kdsync.ChangedType.SyncAndPersist), ItemData._messageType);
 		}
 
 		private static readonly Kdsync.Map<int, int>.Codec _map_int32Int32Map__codec = new Kdsync.Map<int, int>.Codec(Kdsync.FieldCodec.ForIntKey(), Kdsync.FieldCodec.ForIntValue());
@@ -1681,6 +1836,8 @@ namespace Kds
 
 		private long _changed;
 
+		private long _persistChanged;
+
 		public event Action<AllMap, EventChanged>? OnChanged;
 
 		public struct EventChanged
@@ -1709,6 +1866,11 @@ namespace Kds
 		public bool CheckChanged()
 		{
 			return _changed != 0;
+		}
+
+		public bool CheckPersistChanged()
+		{
+			return _persistChanged != 0;
 		}
 
 		public void RaiseChanged()
@@ -1775,6 +1937,39 @@ namespace Kds
 			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << 14)) != 0)
 				int64ItemDataMap_.ClearChanged();
 			_changed = 0;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 1)) != 0)
+				int32Int32Map_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 2)) != 0)
+				int64Int64Map_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 4)) != 0)
+				uint64Uint64Map_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 5)) != 0)
+				boolFloatMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 6)) != 0)
+				stringDoubleMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 7)) != 0)
+				int32BoolMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 8)) != 0)
+				int64StringMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 9)) != 0)
+				uint32BytesMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 10)) != 0)
+				uint64TimestampMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 11)) != 0)
+				boolDurationMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 12)) != 0)
+				stringEmptyMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 13)) != 0)
+				int32ItemTypeMap_.ClearPersistChanged();
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << 14)) != 0)
+				int64ItemDataMap_.ClearPersistChanged();
+			_persistChanged = 0;
 		}
 
 		public void MergeFrom(ref Kdsync.ParseContext ctx)
@@ -2107,7 +2302,7 @@ namespace Kds
 			return buffer;
 		}
 
-		private Action? _changedParent;
+		private Kdsync.ChangedFunc? _changedParent;
 
 		public void MergeFrom(byte[] buffer)
 		{
@@ -2116,27 +2311,49 @@ namespace Kds
 			MergeFrom(ref ctx);
 		}
 
-		private void UpdateChanged(long n)
+		private void UpdateChanged(long n, Kdsync.ChangedType type)
 		{
-			_changed |= n;
-			_changedParent?.Invoke();
+			switch (type)
+			{
+				case Kdsync.ChangedType.Sync:
+					if ((_changed & n) == n)
+						return;
+					_changed |= n;
+					break;
+				case Kdsync.ChangedType.Persist:
+					if ((_persistChanged & n) == n)
+						return;
+					_persistChanged |= n;
+					break;
+				case Kdsync.ChangedType.SyncAndPersist:
+					if ((_changed & n) == n && (_persistChanged & n) == n)
+						return;
+					_changed |= n;
+					_persistChanged |= n;
+					break;
+				default:
+					return;
+			}
+			_changedParent?.Invoke(type);
 		}
 
-		public bool CheckChangedParent()
+		internal bool CheckChangedParent()
 		{
 			return _changedParent != null;
 		}
 
-		public void SetChangedParent(Action changedParent)
+		internal void SetChangedParent(Kdsync.ChangedFunc changedParent)
 		{
 			_changedParent = changedParent;
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 		}
 
-		public void ClearChangedParent()
+		internal void ClearChangedParent()
 		{
 			_changedParent = null;
 			ClearChanged();
+			ClearPersistChanged();
 		}
 
 		public override string ToString()

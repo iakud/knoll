@@ -25,7 +25,11 @@ namespace Kdsync
 
         private bool _changed;
 
-        private Action? _changedParent;
+        private bool _persistChanged;
+
+        private ChangedFunc? _changedParent;
+
+        private MessageType<T>? _messageType;
 
         public event Action<RepeatedMessage<T>, ChangedEvent>? OnChanged;
 
@@ -75,14 +79,14 @@ namespace Kdsync
                 if (EqualityComparer.Equals(item, value))
                     return;
 
-                if (value != null && value.CheckChangedParent())
+                if (value != null && _messageType != null && _messageType.CheckChangedParent(value))
                     throw new InvalidOperationException("the component should be removed from its original place first");
                 if (item != null)
-                    item.ClearChangedParent();
+                    _messageType?.ClearChangedParent(item);
                 if (value != null)
-                    value.SetChangedParent(UpdateChanged);
+                    _messageType?.SetChangedParent(value, UpdateChanged);
                 array[index] = value;
-                UpdateChanged();
+                UpdateChanged(ChangedType.SyncAndPersist);
             }
         }
 
@@ -104,9 +108,13 @@ namespace Kdsync
             }
         }
 
-        public void Init(Action changedParent)
+        public void Init(ChangedFunc changedParent, MessageType<T> messageType)
         {
+            if (messageType == null)
+                throw new ArgumentNullException(nameof(messageType));
+
             _changedParent = changedParent;
+            _messageType = messageType;
         }
 
         public void WriteTo(ref WriteContext ctx, FieldCodec<T> fieldCodec)
@@ -158,13 +166,30 @@ namespace Kdsync
             }
         }
 
-        private void UpdateChanged()
+        private void UpdateChanged(ChangedType type)
         {
-            if (_changed)
-                return;
-
-            _changed = true;
-            _changedParent?.Invoke();
+            switch (type)
+            {
+                case ChangedType.Sync:
+                    if (_changed)
+                        return;
+                    _changed = true;
+                    _changedParent?.Invoke(ChangedType.Sync);
+                    break;
+                case ChangedType.Persist:
+                    if (_persistChanged)
+                        return;
+                    _persistChanged = true;
+                    _changedParent?.Invoke(ChangedType.Persist);
+                    break;
+                case ChangedType.SyncAndPersist:
+                    if (_changed && _persistChanged)
+                        return;
+                    _changed = true;
+                    _persistChanged = true;
+                    _changedParent?.Invoke(ChangedType.SyncAndPersist);
+                    break;
+            }
         }
 
         public void RaiseChanged()
@@ -197,6 +222,21 @@ namespace Kdsync
             _changed = false;
         }
 
+        public void ClearPersistChanged()
+        {
+            if (!_persistChanged)
+                return;
+
+            for (int i = 0; i < count; i++)
+            {
+                var item = array[i];
+                if (item != null)
+                    item.ClearPersistChanged();
+            }
+
+            _persistChanged = false;
+        }
+
         private void EnsureSize(int size)
         {
             if (array.Length < size)
@@ -219,14 +259,14 @@ namespace Kdsync
 
         public void Add(T item)
         {
-            if (item != null && item.CheckChangedParent())
+            if (item != null && _messageType != null && _messageType.CheckChangedParent(item))
                 throw new InvalidOperationException("the component should be removed from its original place first");
 
             EnsureSize(count + 1);
             array[count++] = item;
             if (item != null)
-                item.SetChangedParent(UpdateChanged);
-            UpdateChanged();
+                _messageType?.SetChangedParent(item, UpdateChanged);
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public void Clear()
@@ -238,12 +278,12 @@ namespace Kdsync
             {
                 var item = array[i];
                 if (item != null)
-                    item.ClearChangedParent();
+                    _messageType?.ClearChangedParent(item);
             }
 
             Array.Clear(array, 0, count);
             count = 0;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public bool Contains(T item)
@@ -264,13 +304,13 @@ namespace Kdsync
 
             item = array[num];
             if (item != null)
-                item.ClearChangedParent();
+                _messageType?.ClearChangedParent(item);
 
             Array.Copy(array, num + 1, array, num, count - num - 1);
             count--;
             array[count] = default(T);
 
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
             return true;
         }
 
@@ -282,20 +322,20 @@ namespace Kdsync
                 for (var i = 0; i < repeatedField.count; i++)
                 {
                     var item = repeatedField[i];
-                    if (item != null && item.CheckChangedParent())
+                    if (item != null && _messageType != null && _messageType.CheckChangedParent(item))
                         throw new InvalidOperationException("the component should be removed from its original place first");
                 }
                 for (var i = 0; i < repeatedField.count; i++)
                 {
                     var item = repeatedField[i];
                     if (item != null)
-                        item.SetChangedParent(UpdateChanged);
+                        _messageType?.SetChangedParent(item, UpdateChanged);
                 }
 
                 EnsureSize(count + repeatedField.count);
                 Array.Copy(repeatedField.array, 0, array, count, repeatedField.count);
                 count += repeatedField.count;
-                UpdateChanged();
+                UpdateChanged(ChangedType.SyncAndPersist);
                 return;
             }
 
@@ -314,19 +354,19 @@ namespace Kdsync
 
                 foreach (T item in collection)
                 {
-                    if (item != null && item.CheckChangedParent())
+                    if (item != null && _messageType != null && _messageType.CheckChangedParent(item))
                         throw new InvalidOperationException("the component should be removed from its original place first");
                 }
                 foreach (T item in collection)
                 {
                     if (item != null)
-                        item.SetChangedParent(UpdateChanged);
+                        _messageType?.SetChangedParent(item, UpdateChanged);
                 }
 
                 EnsureSize(count + num);
                 collection.CopyTo(array, count);
                 count += num;
-                UpdateChanged();
+                UpdateChanged(ChangedType.SyncAndPersist);
                 return;
             }
 
@@ -355,19 +395,19 @@ namespace Kdsync
 
             foreach (var item in source)
             {
-                if (item != null && item.CheckChangedParent())
+                if (item != null && _messageType != null && _messageType.CheckChangedParent(item))
                     throw new InvalidOperationException("the component should be removed from its original place first");
             }
             foreach (var item in source)
             {
                 if (item != null)
-                    item.SetChangedParent(UpdateChanged);
+                    _messageType?.SetChangedParent(item, UpdateChanged);
             }
 
             EnsureSize(count + source.Length);
             source.CopyTo(array.AsSpan(count));
             count += source.Length;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public void Add(IEnumerable<T> values)
@@ -454,16 +494,16 @@ namespace Kdsync
                 throw new ArgumentOutOfRangeException("index");
             }
 
-            if (item != null && item.CheckChangedParent())
+            if (item != null && _messageType != null && _messageType.CheckChangedParent(item))
                 throw new InvalidOperationException("the component should be removed from its original place first");
             if (item != null)
-                item.SetChangedParent(UpdateChanged);
+                _messageType?.SetChangedParent(item, UpdateChanged);
 
             EnsureSize(count + 1);
             Array.Copy(array, index, array, index + 1, count - index);
             array[index] = item;
             count++;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public void RemoveAt(int index)
@@ -475,12 +515,12 @@ namespace Kdsync
 
             var item = array[index];
             if (item != null)
-                item.ClearChangedParent();
+                _messageType?.ClearChangedParent(item);
 
             Array.Copy(array, index + 1, array, index, count - index - 1);
             count--;
             array[count] = default(T);
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         public void Write(JsonWriter writer)
@@ -526,13 +566,13 @@ namespace Kdsync
                 {
                     var item = array[i];
                     if (item != null)
-                        item.ClearChangedParent();
+                        _messageType?.ClearChangedParent(item);
                 }
                 Array.Clear(array, targetCount, count - targetCount);
             }
 
             count = targetCount;
-            UpdateChanged();
+            UpdateChanged(ChangedType.SyncAndPersist);
         }
 
         void ICollection.CopyTo(Array array, int index)

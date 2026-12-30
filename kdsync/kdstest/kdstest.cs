@@ -92,6 +92,7 @@ namespace KdsTest
                 TestChangeWrite();
                 TestPartialChange();
                 TestWholeDirty();
+                TestPersistChanged();
                 if (_failed > 0)
                 {
                     Console.Out.WriteLine($"Test failed: {_failed} check(s)");
@@ -239,6 +240,79 @@ namespace KdsTest
             CheckEqual(42, target.Maps.Int64ItemDataMap[1].Count, "updated message map entry is applied");
             CheckEqual(88, target.Maps.Int64ItemDataMap[1].Id, "untouched message map entry field is not written");
             CheckEqual("one", target.Maps.Int64ItemDataMap[1].Name, "untouched message map entry field is not written");
+        }
+
+        private static void TestPersistChanged()
+        {
+            var all = new All(0);
+            all.ClearChanged();
+            all.ClearPersistChanged();
+            Check(!all.CheckChanged(), "new entity clean after ClearChanged");
+            Check(!all.CheckPersistChanged(), "new entity clean after ClearPersistChanged");
+
+            // nopersist field only marks sync changed
+            all.Lists.FloatList.Add(1.5f);
+            Check(all.CheckChanged(), "nopersist field marks sync changed");
+            Check(!all.CheckPersistChanged(), "nopersist field does not mark persist changed");
+
+            all.ClearChanged();
+            all.ClearPersistChanged();
+
+            // normal field marks both sync and persist changed
+            all.Types.Int32Val = 1;
+            Check(all.CheckChanged(), "normal field marks sync changed");
+            Check(all.CheckPersistChanged(), "normal field marks persist changed");
+            Check(all.Types.CheckPersistChanged(), "child component marks persist changed");
+
+            all.ClearPersistChanged();
+            Check(!all.CheckPersistChanged(), "ClearPersistChanged clears parent persist changed");
+            Check(!all.Types.CheckPersistChanged(), "ClearPersistChanged clears child persist changed");
+            Check(all.CheckChanged(), "ClearPersistChanged keeps sync changed");
+
+            all.ClearChanged();
+            Check(!all.CheckChanged(), "ClearChanged clears sync changed");
+
+            // map field marks sync and persist changed
+            all.Maps.Int32Int32Map[1] = 10;
+            Check(all.CheckChanged(), "map field marks sync changed");
+            Check(all.CheckPersistChanged(), "map field marks persist changed");
+            all.ClearPersistChanged();
+            Check(!all.CheckPersistChanged(), "ClearPersistChanged clears map persist changed");
+            Check(all.CheckChanged(), "ClearPersistChanged keeps map sync changed");
+            all.ClearChanged();
+            Check(!all.CheckChanged(), "ClearChanged clears map sync changed");
+
+            // component inside repeated message propagates changed type
+            all.Lists.ItemList.Add(new ItemData());
+            all.ClearChanged();
+            all.ClearPersistChanged();
+            all.Lists.ItemList[0].Name = "child";
+            Check(all.CheckChanged(), "repeated message child marks sync changed");
+            Check(all.CheckPersistChanged(), "repeated message child marks persist changed");
+            Check(all.Lists.ItemList[0].CheckPersistChanged(), "repeated message child itself persist changed");
+            all.ClearPersistChanged();
+            Check(!all.CheckPersistChanged(), "ClearPersistChanged clears repeated message persist changed");
+            Check(!all.Lists.ItemList[0].CheckPersistChanged(), "ClearPersistChanged clears repeated message child persist changed");
+            Check(all.CheckChanged(), "ClearPersistChanged keeps repeated message sync changed");
+            all.ClearChanged();
+            Check(!all.CheckChanged(), "ClearChanged clears repeated message sync changed");
+            Check(!all.Lists.ItemList[0].CheckChanged(), "ClearChanged clears repeated message child sync changed");
+
+            // component inside map message propagates changed type
+            all.Maps.Int64ItemDataMap[1] = new ItemData();
+            all.ClearChanged();
+            all.ClearPersistChanged();
+            all.Maps.Int64ItemDataMap[1].Count = 2;
+            Check(all.CheckChanged(), "map message child marks sync changed");
+            Check(all.CheckPersistChanged(), "map message child marks persist changed");
+            Check(all.Maps.Int64ItemDataMap[1].CheckPersistChanged(), "map message child itself persist changed");
+            all.ClearPersistChanged();
+            Check(!all.CheckPersistChanged(), "ClearPersistChanged clears map message persist changed");
+            Check(!all.Maps.Int64ItemDataMap[1].CheckPersistChanged(), "ClearPersistChanged clears map message child persist changed");
+            Check(all.CheckChanged(), "ClearPersistChanged keeps map message sync changed");
+            all.ClearChanged();
+            Check(!all.CheckChanged(), "ClearChanged clears map message sync changed");
+            Check(!all.Maps.Int64ItemDataMap[1].CheckChanged(), "ClearChanged clears map message child sync changed");
         }
 
         private static void TestWholeDirty()

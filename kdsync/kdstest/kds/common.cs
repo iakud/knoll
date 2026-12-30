@@ -15,9 +15,15 @@ namespace Kds
 
 	public class ItemData : Kdsync.IMessage
 	{
+		internal static readonly Kdsync.MessageType<ItemData> _messageType = new Kdsync.MessageType<ItemData>(
+			(value, parent) => value.SetChangedParent(parent),
+			value => value.CheckChangedParent(),
+			value => value.ClearChangedParent());
+
 		public ItemData()
 		{
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 			name_ = string.Empty;
 		}
 
@@ -30,7 +36,7 @@ namespace Kds
 				if (id_ == value)
 					return;
 				id_ = value;
-				UpdateChanged(0x01L << 1);
+				UpdateChanged(0x01L << 1, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -43,7 +49,7 @@ namespace Kds
 				if (name_ == value)
 					return;
 				name_ = value;
-				UpdateChanged(0x01L << 2);
+				UpdateChanged(0x01L << 2, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
@@ -56,11 +62,13 @@ namespace Kds
 				if (count_ == value)
 					return;
 				count_ = value;
-				UpdateChanged(0x01L << 3);
+				UpdateChanged(0x01L << 3, Kdsync.ChangedType.SyncAndPersist);
 			}
 		}
 
 		private long _changed;
+
+		private long _persistChanged;
 
 		public event Action<ItemData, EventChanged>? OnChanged;
 
@@ -82,6 +90,11 @@ namespace Kds
 			return _changed != 0;
 		}
 
+		public bool CheckPersistChanged()
+		{
+			return _persistChanged != 0;
+		}
+
 		public void RaiseChanged()
 		{
 			if (_changed == 0)
@@ -94,6 +107,13 @@ namespace Kds
 			if (_changed == 0)
 				return;
 			_changed = 0;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+			_persistChanged = 0;
 		}
 
 		public void MergeFrom(ref Kdsync.ParseContext ctx)
@@ -220,7 +240,7 @@ namespace Kds
 			return buffer;
 		}
 
-		private Action? _changedParent;
+		private Kdsync.ChangedFunc? _changedParent;
 
 		public void MergeFrom(byte[] buffer)
 		{
@@ -229,27 +249,49 @@ namespace Kds
 			MergeFrom(ref ctx);
 		}
 
-		private void UpdateChanged(long n)
+		private void UpdateChanged(long n, Kdsync.ChangedType type)
 		{
-			_changed |= n;
-			_changedParent?.Invoke();
+			switch (type)
+			{
+				case Kdsync.ChangedType.Sync:
+					if ((_changed & n) == n)
+						return;
+					_changed |= n;
+					break;
+				case Kdsync.ChangedType.Persist:
+					if ((_persistChanged & n) == n)
+						return;
+					_persistChanged |= n;
+					break;
+				case Kdsync.ChangedType.SyncAndPersist:
+					if ((_changed & n) == n && (_persistChanged & n) == n)
+						return;
+					_changed |= n;
+					_persistChanged |= n;
+					break;
+				default:
+					return;
+			}
+			_changedParent?.Invoke(type);
 		}
 
-		public bool CheckChangedParent()
+		internal bool CheckChangedParent()
 		{
 			return _changedParent != null;
 		}
 
-		public void SetChangedParent(Action changedParent)
+		internal void SetChangedParent(Kdsync.ChangedFunc changedParent)
 		{
 			_changedParent = changedParent;
 			_changed = 0x01L;
+			_persistChanged = 0x01L;
 		}
 
-		public void ClearChangedParent()
+		internal void ClearChangedParent()
 		{
 			_changedParent = null;
 			ClearChanged();
+			ClearPersistChanged();
 		}
 
 		public override string ToString()
