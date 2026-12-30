@@ -499,7 +499,7 @@ namespace Kdsync
             foreach (KeyValuePair<TKey, TValue> kvp in GetSortedListCopy(list))
             {
                 ctx.WriteTag(EntriesFieldNumber, WireType.LengthDelimited);
-                ctx.WriteLength(CalculateEntrySize(kvp, keyCodec, valueCodec));
+                ctx.WriteLength(CalculateEntrySize(kvp, keyCodec));
                 ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
                 keyCodec.ValueWriter(ref ctx, kvp.Key);
                 ctx.WriteTag(ValueFieldNumber, valueCodec.WireType);
@@ -516,16 +516,17 @@ namespace Kdsync
 
             foreach (KeyValuePair<TKey, TValue> kvp in GetSortedListCopy(list))
             {
-                int entrySize = CalculateEntrySize(kvp, keyCodec, valueCodec);
+                int entrySize = CalculateEntrySize(kvp, keyCodec);
                 size += WriteComputeSize.ComputeTagSize(EntriesFieldNumber) + WriteComputeSize.ComputeLengthSize(entrySize) + entrySize;
             }
             return size;
         }
 
-        private int CalculateEntrySize(KeyValuePair<TKey, TValue> kvp, FieldCodec<TKey> keyCodec, FieldCodec<TValue> valueCodec)
+        private int CalculateEntrySize(KeyValuePair<TKey, TValue> kvp, FieldCodec<TKey> keyCodec)
         {
+            int valueSize = WriteComputeSize.ComputeMessageSize(kvp.Value!);
             return WriteComputeSize.ComputeTagSize(KeyFieldNumber) + keyCodec.ValueSizeCalculator(kvp.Key)
-                 + WriteComputeSize.ComputeTagSize(ValueFieldNumber) + valueCodec.ValueSizeCalculator(kvp.Value);
+                 + WriteComputeSize.ComputeTagSize(ValueFieldNumber) + valueSize;
         }
 
         public void WriteChangeTo(ref WriteContext ctx, Codec codec)
@@ -557,7 +558,7 @@ namespace Kdsync
             foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _updates.Contains(kvp.Key)))
             {
                 ctx.WriteTag(EntriesFieldNumber, WireType.LengthDelimited);
-                ctx.WriteLength(CalculateChangeEntrySize(kvp, keyCodec, valueCodec));
+                ctx.WriteLength(CalculateChangeEntrySize(kvp, keyCodec));
                 ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
                 keyCodec.ValueWriter(ref ctx, kvp.Key);
                 ctx.WriteTag(ValueFieldNumber, valueCodec.WireType);
@@ -588,15 +589,88 @@ namespace Kdsync
 
             foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _updates.Contains(kvp.Key)))
             {
-                int entrySize = CalculateChangeEntrySize(kvp, keyCodec, valueCodec);
+                int entrySize = CalculateChangeEntrySize(kvp, keyCodec);
                 size += WriteComputeSize.ComputeTagSize(EntriesFieldNumber) + WriteComputeSize.ComputeLengthSize(entrySize) + entrySize;
             }
             return size;
         }
 
-        private int CalculateChangeEntrySize(KeyValuePair<TKey, TValue> kvp, FieldCodec<TKey> keyCodec, FieldCodec<TValue> valueCodec)
+        private int CalculateChangeEntrySize(KeyValuePair<TKey, TValue> kvp, FieldCodec<TKey> keyCodec)
         {
             int valueSize = WriteComputeSize.ComputeMessageChangeSize(kvp.Value!);
+            return WriteComputeSize.ComputeTagSize(KeyFieldNumber) + keyCodec.ValueSizeCalculator(kvp.Key)
+                 + WriteComputeSize.ComputeTagSize(ValueFieldNumber) + valueSize;
+        }
+
+        public void WritePersistChangeTo(ref WriteContext ctx, Codec codec)
+        {
+            FieldCodec<TKey> keyCodec = codec.KeyCodec;
+            FieldCodec<TValue> valueCodec = codec.ValueCodec;
+
+            if (_persistClear)
+            {
+                ctx.WriteTag(ClearFieldNumber, WireType.Varint);
+                ctx.WriteBool(true);
+            }
+
+            if (_persistDeletes.Count > 0)
+            {
+                int deleteSize = 0;
+                foreach (TKey key in _persistDeletes)
+                {
+                    deleteSize += keyCodec.ValueSizeCalculator(key);
+                }
+                ctx.WriteTag(DeletesFieldNumber, WireType.LengthDelimited);
+                ctx.WriteLength(deleteSize);
+                foreach (TKey key in GetSortedKeysCopy(_persistDeletes))
+                {
+                    keyCodec.ValueWriter(ref ctx, key);
+                }
+            }
+
+            foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _persistUpdates.Contains(kvp.Key)))
+            {
+                ctx.WriteTag(EntriesFieldNumber, WireType.LengthDelimited);
+                ctx.WriteLength(CalculatePersistChangeEntrySize(kvp, keyCodec));
+                ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
+                keyCodec.ValueWriter(ref ctx, kvp.Key);
+                ctx.WriteTag(ValueFieldNumber, valueCodec.WireType);
+                ctx.WriteMessagePersistChange(kvp.Value!);
+            }
+        }
+
+        public int CalculatePersistChangeSize(Codec codec)
+        {
+            FieldCodec<TKey> keyCodec = codec.KeyCodec;
+            FieldCodec<TValue> valueCodec = codec.ValueCodec;
+            int size = 0;
+
+            if (_persistClear)
+            {
+                size += WriteComputeSize.ComputeTagSize(ClearFieldNumber) + WriteComputeSize.BoolSize;
+            }
+
+            if (_persistDeletes.Count > 0)
+            {
+                int deleteSize = 0;
+                foreach (TKey key in _persistDeletes)
+                {
+                    deleteSize += keyCodec.ValueSizeCalculator(key);
+                }
+                size += WriteComputeSize.ComputeTagSize(DeletesFieldNumber) + WriteComputeSize.ComputeLengthSize(deleteSize) + deleteSize;
+            }
+
+            foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _persistUpdates.Contains(kvp.Key)))
+            {
+                int entrySize = CalculatePersistChangeEntrySize(kvp, keyCodec);
+                size += WriteComputeSize.ComputeTagSize(EntriesFieldNumber) + WriteComputeSize.ComputeLengthSize(entrySize) + entrySize;
+            }
+            return size;
+        }
+
+        private int CalculatePersistChangeEntrySize(KeyValuePair<TKey, TValue> kvp, FieldCodec<TKey> keyCodec)
+        {
+            int valueSize = WriteComputeSize.ComputeMessagePersistChangeSize(kvp.Value!);
             return WriteComputeSize.ComputeTagSize(KeyFieldNumber) + keyCodec.ValueSizeCalculator(kvp.Key)
                  + WriteComputeSize.ComputeTagSize(ValueFieldNumber) + valueSize;
         }

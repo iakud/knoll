@@ -102,20 +102,6 @@ namespace Kds
 			OnChanged?.Invoke(this, new EventChanged(_changed));
 		}
 
-		public void ClearChanged()
-		{
-			if (_changed == 0)
-				return;
-			_changed = 0;
-		}
-
-		public void ClearPersistChanged()
-		{
-			if (_persistChanged == 0)
-				return;
-			_persistChanged = 0;
-		}
-
 		public void MergeFrom(ref Kdsync.ParseContext ctx)
 		{
 			uint tag;
@@ -183,6 +169,30 @@ namespace Kds
 			}
 		}
 
+		public void WritePersistChangeTo(ref Kdsync.WriteContext ctx)
+		{
+			if ((_persistChanged & 0x01L) != 0)
+			{
+				WriteTo(ref ctx);
+				return;
+			}
+			if ((_persistChanged & (0x01L << 1)) != 0)
+			{
+			ctx.WriteTag(1, Kdsync.WireType.Varint);
+			ctx.WriteInt32(id_);
+			}
+			if ((_persistChanged & (0x01L << 2)) != 0)
+			{
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
+			ctx.WriteString(name_);
+			}
+			if ((_persistChanged & (0x01L << 3)) != 0)
+			{
+			ctx.WriteTag(3, Kdsync.WireType.Varint);
+			ctx.WriteInt32(count_);
+			}
+		}
+
 		public int CalculateSize()
 		{
 			int size = 0;
@@ -220,6 +230,31 @@ namespace Kds
 			return size;
 		}
 
+		public int CalculatePersistChangeSize()
+		{
+			if ((_persistChanged & 0x01L) != 0)
+			{
+				return CalculateSize();
+			}
+			int size = 0;
+			if ((_persistChanged & (0x01L << 1)) != 0)
+			{
+			int id_Size = Kdsync.WriteComputeSize.ComputeInt32Size(id_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(1) + id_Size;
+			}
+			if ((_persistChanged & (0x01L << 2)) != 0)
+			{
+			int name_Size = Kdsync.WriteComputeSize.ComputeStringSize(name_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + name_Size;
+			}
+			if ((_persistChanged & (0x01L << 3)) != 0)
+			{
+			int count_Size = Kdsync.WriteComputeSize.ComputeInt32Size(count_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + count_Size;
+			}
+			return size;
+		}
+
 		public byte[] ToByteArray()
 		{
 			byte[] buffer = new byte[CalculateSize()];
@@ -240,9 +275,33 @@ namespace Kds
 			return buffer;
 		}
 
+		public byte[] ToPersistChangeByteArray()
+		{
+			byte[] buffer = new byte[CalculatePersistChangeSize()];
+			Span<byte> span = buffer;
+			Kdsync.WriteContext.Initialize(ref span, out var ctx);
+			WritePersistChangeTo(ref ctx);
+			ctx.CheckNoSpaceLeft();
+			return buffer;
+		}
+
+		public void ClearChanged()
+		{
+			if (_changed == 0)
+				return;
+			_changed = 0;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+			_persistChanged = 0;
+		}
+
 		private Kdsync.ChangedFunc? _changedParent;
 
-		public void MergeFrom(byte[] buffer)
+		public void MergeChangeFrom(byte[] buffer)
 		{
 			ReadOnlySpan<byte> readOnlySpan = new ReadOnlySpan<byte>(buffer);
 			Kdsync.ParseContext.Initialize(readOnlySpan, out var ctx);

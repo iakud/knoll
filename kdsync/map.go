@@ -25,7 +25,8 @@ type Map[K comparable, V any] interface {
 	ClearPersistDirty()
 	Marshal(b []byte) ([]byte, error)
 	MarshalChange(b []byte) ([]byte, error)
-	Unmarshal(b []byte) error
+	MarshalPersistChange(b []byte) ([]byte, error)
+	UnmarshalChange(b []byte) error
 	WriteJSON(e *kdsjson.Encoder) error
 }
 
@@ -278,7 +279,39 @@ func (x *MapField[K, V]) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *MapField[K, V]) Unmarshal(b []byte) error {
+func (x *MapField[K, V]) MarshalPersistChange(b []byte) ([]byte, error) {
+	var pos int
+	var err error
+	if x.persistCleared {
+		if b, err = wire.MarshalBool(b, wire.MapClearFieldNumber, true); err != nil {
+			return b, err
+		}
+	}
+	if len(x.persistDeleted) > 0 {
+		b = wire.AppendTag(b, wire.MapDeleteFieldNumber, wire.BytesType)
+		b, pos = wire.AppendSpeculativeLength(b)
+		for k := range x.persistDeleted {
+			b = x.keyCodec.Marshal(b, k)
+		}
+		b = wire.FinishSpeculativeLength(b, pos)
+	}
+	for k := range x.persistUpdated {
+		v, ok := x.data[k]
+		if !ok {
+			continue
+		}
+		b = wire.AppendTag(b, wire.MapEntryFieldNumber, wire.BytesType)
+		b, pos = wire.AppendSpeculativeLength(b)
+		b = wire.AppendTag(b, wire.MapEntryKeyFieldNumber, x.keyCodec.WireType())
+		b = x.keyCodec.Marshal(b, k)
+		b = wire.AppendTag(b, wire.MapEntryValueFieldNumber, x.valueCodec.WireType())
+		b = x.valueCodec.Marshal(b, v)
+		b = wire.FinishSpeculativeLength(b, pos)
+	}
+	return b, err
+}
+
+func (x *MapField[K, V]) UnmarshalChange(b []byte) error {
 	var cleared bool
 	var deleted []byte
 	var updated [][]byte
@@ -608,7 +641,39 @@ func (x *MapEnum[K, V]) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *MapEnum[K, V]) Unmarshal(b []byte) error {
+func (x *MapEnum[K, V]) MarshalPersistChange(b []byte) ([]byte, error) {
+	var pos int
+	var err error
+	if x.persistCleared {
+		if b, err = wire.MarshalBool(b, wire.MapClearFieldNumber, true); err != nil {
+			return b, err
+		}
+	}
+	if len(x.persistDeleted) > 0 {
+		b = wire.AppendTag(b, wire.MapDeleteFieldNumber, wire.BytesType)
+		b, pos = wire.AppendSpeculativeLength(b)
+		for k := range x.persistDeleted {
+			b = x.keyCodec.Marshal(b, k)
+		}
+		b = wire.FinishSpeculativeLength(b, pos)
+	}
+	for k := range x.persistUpdated {
+		v, ok := x.data[k]
+		if !ok {
+			continue
+		}
+		b = wire.AppendTag(b, wire.MapEntryFieldNumber, wire.BytesType)
+		b, pos = wire.AppendSpeculativeLength(b)
+		b = wire.AppendTag(b, wire.MapEntryKeyFieldNumber, x.keyCodec.WireType())
+		b = x.keyCodec.Marshal(b, k)
+		b = wire.AppendTag(b, wire.MapEntryValueFieldNumber, wire.VarintType)
+		b = wire.AppendEnum(b, v)
+		b = wire.FinishSpeculativeLength(b, pos)
+	}
+	return b, err
+}
+
+func (x *MapEnum[K, V]) UnmarshalChange(b []byte) error {
 	var cleared bool
 	var deleted []byte
 	var updated [][]byte
@@ -969,7 +1034,40 @@ func (x *MapMessage[K, T, V]) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *MapMessage[K, T, V]) Unmarshal(b []byte) error {
+func (x *MapMessage[K, T, V]) MarshalPersistChange(b []byte) ([]byte, error) {
+	var pos int
+	var err error
+	if x.persistCleared {
+		if b, err = wire.MarshalBool(b, wire.MapClearFieldNumber, true); err != nil {
+			return b, err
+		}
+	}
+	if len(x.persistDeleted) > 0 {
+		b = wire.AppendTag(b, wire.MapDeleteFieldNumber, wire.BytesType)
+		b, pos = wire.AppendSpeculativeLength(b)
+		for k := range x.persistDeleted {
+			b = x.keyCodec.Marshal(b, k)
+		}
+		b = wire.FinishSpeculativeLength(b, pos)
+	}
+	for k := range x.persistUpdated {
+		v, ok := x.data[k]
+		if !ok {
+			continue
+		}
+		b = wire.AppendTag(b, wire.MapEntryFieldNumber, wire.BytesType)
+		b, pos = wire.AppendSpeculativeLength(b)
+		b = wire.AppendTag(b, wire.MapEntryKeyFieldNumber, x.keyCodec.WireType())
+		b = x.keyCodec.Marshal(b, k)
+		if b, err = wire.MarshalMessagePersistChange(b, wire.MapEntryValueFieldNumber, v); err != nil {
+			return b, err
+		}
+		b = wire.FinishSpeculativeLength(b, pos)
+	}
+	return b, err
+}
+
+func (x *MapMessage[K, T, V]) UnmarshalChange(b []byte) error {
 	var cleared bool
 	var deleted []byte
 	var updated [][]byte
@@ -1046,11 +1144,11 @@ func (x *MapMessage[K, T, V]) Unmarshal(b []byte) error {
 
 		if c, ok := x.data[k]; !ok {
 			c = x.valueType.New()
-			if err := c.Unmarshal(v); err != nil {
+			if err := c.UnmarshalChange(v); err != nil {
 				return err
 			}
 			x.Set(k, c)
-		} else if err := c.Unmarshal(v); err != nil {
+		} else if err := c.UnmarshalChange(v); err != nil {
 			return err
 		}
 	}

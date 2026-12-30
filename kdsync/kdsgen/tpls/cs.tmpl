@@ -73,7 +73,7 @@
 {{- /*Protobuf reserved "Types" "Descriptor" "Equals" "ToString" "GetHashCode" "WriteTo" "Clone" "CalculateSize" "MergeFrom" "OnConstruction" "Parser"*/ -}}
 {{- if eq .Name .Def.Name}}{{.Name}}_
 {{- else if and (eq .Def.Kind "entity") (eq .Name "Id")}}{{.Name}}_
-{{- else if eq .Name "Equals" "ToString" "GetHashCode" "WriteTo" "Clone" "CalculateSize" "MergeFrom" "RaiseChanged" "CheckChanged" "ClearChanged" "ClearPersistChanged" "CheckPersistChanged" "UpdateChanged" "CheckChangedParent" "SetChangedParent" "ClearChangedParent" "ToByteArray" "WriteChangeTo" "CalculateChangeSize" "ToChangeByteArray"}}{{.Name}}_
+{{- else if eq .Name "Equals" "ToString" "GetHashCode" "WriteTo" "Clone" "CalculateSize" "MergeFrom" "MergeChangeFrom" "RaiseChanged" "CheckChanged" "ClearChanged" "ClearPersistChanged" "CheckPersistChanged" "UpdateChanged" "CheckChangedParent" "SetChangedParent" "ClearChangedParent" "Version" "PersistVersion" "SyncVersion" "UpdateSyncVersion" "ToByteArray" "WriteChangeTo" "CalculateChangeSize" "ToChangeByteArray" "WritePersistChangeTo" "CalculatePersistChangeSize" "ToPersistChangeByteArray"}}{{.Name}}_
 {{- else}}{{.Name}}
 {{- end}}
 {{- end}}
@@ -204,48 +204,6 @@
 {{- end}}
 {{- end}}
 			OnChanged?.Invoke(this, new EventChanged(_changed));
-		}
-
-		public void ClearChanged()
-		{
-			if (_changed == 0)
-				return;
-{{- range .Fields}}
-{{- if not .NoSync}}
-{{- if .Repeated}}
-			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
-				{{template "FieldName" .}}.ClearChanged();
-{{- else if .Map}}
-			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
-				{{template "FieldName" .}}.ClearChanged();
-{{- else if eq .TypeKind "component"}}
-			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
-				{{template "FieldName" .}}.ClearChanged();
-{{- end}}
-{{- end}}
-{{- end}}
-			_changed = 0;
-		}
-
-		public void ClearPersistChanged()
-		{
-			if (_persistChanged == 0)
-				return;
-{{- range .Fields}}
-{{- if not .NoPersist}}
-{{- if .Repeated}}
-			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
-				{{template "FieldName" .}}.ClearPersistChanged();
-{{- else if .Map}}
-			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
-				{{template "FieldName" .}}.ClearPersistChanged();
-{{- else if eq .TypeKind "component"}}
-			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
-				{{template "FieldName" .}}.ClearPersistChanged();
-{{- end}}
-{{- end}}
-{{- end}}
-			_persistChanged = 0;
 		}
 
 		public void MergeFrom(ref Kdsync.ParseContext ctx)
@@ -513,6 +471,89 @@
 {{- end}}
 		}
 
+		public void WritePersistChangeTo(ref Kdsync.WriteContext ctx)
+		{
+			if ((_persistChanged & 0x01L) != 0)
+			{
+				WriteTo(ref ctx);
+				return;
+			}
+{{- range .Fields}}
+			if ((_persistChanged & (0x01L << {{.Number}})) != 0)
+			{
+{{- if .Repeated}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
+			ctx.WriteLength({{template "FieldName" .}}.CalculateSize(_list_{{template "FieldName" .}}_codec));
+			{{template "FieldName" .}}.WriteTo(ref ctx, _list_{{template "FieldName" .}}_codec);
+{{- else if .Map}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
+			ctx.WriteLength({{template "FieldName" .}}.CalculatePersistChangeSize(_map_{{template "FieldName" .}}_codec));
+			{{template "FieldName" .}}.WritePersistChangeTo(ref ctx, _map_{{template "FieldName" .}}_codec);
+{{- else if eq .TypeKind "component"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
+			ctx.WriteMessagePersistChange({{template "FieldName" .}});
+{{- else if eq .TypeKind "enum"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
+			ctx.WriteEnum(Convert.ToInt32({{template "FieldName" .}}));
+{{- else if eq .Type "bool"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
+			ctx.WriteBool({{template "FieldName" .}});
+{{- else if eq .Type "int32"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
+			ctx.WriteInt32({{template "FieldName" .}});
+{{- else if eq .Type "sint32"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
+			ctx.WriteSInt32({{template "FieldName" .}});
+{{- else if eq .Type "uint32"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
+			ctx.WriteUInt32({{template "FieldName" .}});
+{{- else if eq .Type "int64"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
+			ctx.WriteInt64({{template "FieldName" .}});
+{{- else if eq .Type "sint64"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
+			ctx.WriteSInt64({{template "FieldName" .}});
+{{- else if eq .Type "uint64"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
+			ctx.WriteUInt64({{template "FieldName" .}});
+{{- else if eq .Type "fixed32"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
+			ctx.WriteFixed32({{template "FieldName" .}});
+{{- else if eq .Type "sfixed32"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
+			ctx.WriteSFixed32({{template "FieldName" .}});
+{{- else if eq .Type "fixed64"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
+			ctx.WriteFixed64({{template "FieldName" .}});
+{{- else if eq .Type "sfixed64"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
+			ctx.WriteSFixed64({{template "FieldName" .}});
+{{- else if eq .Type "float"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
+			ctx.WriteFloat({{template "FieldName" .}});
+{{- else if eq .Type "double"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
+			ctx.WriteDouble({{template "FieldName" .}});
+{{- else if eq .Type "string"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
+			ctx.WriteString({{template "FieldName" .}});
+{{- else if eq .Type "bytes"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
+			ctx.WriteBytes({{template "FieldName" .}});
+{{- else if eq .Type "timestamp"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
+			ctx.WriteTimestamp({{template "FieldName" .}});
+{{- else if eq .Type "duration"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
+			ctx.WriteDuration({{template "FieldName" .}});
+{{- else if eq .Type "empty"}}
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
+			ctx.WriteEmpty({{template "FieldName" .}});
+{{- end}}
+			}
+{{- end}}
+		}
+
 		public int CalculateSize()
 		{
 			int size = 0;
@@ -670,6 +711,88 @@
 			return size;
 		}
 
+		public int CalculatePersistChangeSize()
+		{
+			if ((_persistChanged & 0x01L) != 0)
+			{
+				return CalculateSize();
+			}
+			int size = 0;
+{{- range .Fields}}
+			if ((_persistChanged & (0x01L << {{.Number}})) != 0)
+			{
+{{- if .Repeated}}
+			int {{template "FieldName" .}}Size = {{template "FieldName" .}}.CalculateSize(_list_{{template "FieldName" .}}_codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + Kdsync.WriteComputeSize.ComputeLengthSize({{template "FieldName" .}}Size) + {{template "FieldName" .}}Size;
+{{- else if .Map}}
+			int {{template "FieldName" .}}Size = {{template "FieldName" .}}.CalculatePersistChangeSize(_map_{{template "FieldName" .}}_codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + Kdsync.WriteComputeSize.ComputeLengthSize({{template "FieldName" .}}Size) + {{template "FieldName" .}}Size;
+{{- else if eq .TypeKind "component"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeMessagePersistChangeSize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .TypeKind "enum"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeEnumSize(Convert.ToInt32({{template "FieldName" .}}));
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "bool"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeBoolSize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "int32"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeInt32Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "sint32"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeSInt32Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "uint32"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeUInt32Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "int64"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeInt64Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "sint64"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeSInt64Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "uint64"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeUInt64Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "fixed32"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeFixed32Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "sfixed32"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeSFixed32Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "fixed64"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeFixed64Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "sfixed64"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeSFixed64Size({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "float"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeFloatSize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "double"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeDoubleSize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "string"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeStringSize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "bytes"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeBytesSize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "timestamp"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeTimestampSize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "duration"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeDurationSize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- else if eq .Type "empty"}}
+			int {{template "FieldName" .}}Size = Kdsync.WriteComputeSize.ComputeEmptySize({{template "FieldName" .}});
+			size += Kdsync.WriteComputeSize.ComputeTagSize({{.Number}}) + {{template "FieldName" .}}Size;
+{{- end}}
+			}
+{{- end}}
+			return size;
+		}
+
 		public byte[] ToByteArray()
 		{
 			byte[] buffer = new byte[CalculateSize()];
@@ -689,6 +812,16 @@
 			ctx.CheckNoSpaceLeft();
 			return buffer;
 		}
+
+		public byte[] ToPersistChangeByteArray()
+		{
+			byte[] buffer = new byte[CalculatePersistChangeSize()];
+			Span<byte> span = buffer;
+			Kdsync.WriteContext.Initialize(ref span, out var ctx);
+			WritePersistChangeTo(ref ctx);
+			ctx.CheckNoSpaceLeft();
+			return buffer;
+		}
 {{- end}}
 
 {{- /* ENTITY */ -}}
@@ -698,6 +831,23 @@
 	{
 		private readonly long _id;
 		public long Id => _id;
+
+		private ulong _version;
+
+		private ulong _persistVersion;
+
+		private ulong _syncVersion;
+
+		public ulong Version => _version;
+
+		public ulong PersistVersion => _persistVersion;
+
+		public ulong SyncVersion => _syncVersion;
+
+		public void UpdateSyncVersion(ulong version)
+		{
+			_syncVersion = version;
+		}
 
 		public {{.Name}}(long id)
 		{
@@ -724,11 +874,64 @@
 		}
 {{- template "Message" .}}
 
-		public void MergeFrom(byte[] buffer)
+		public void ClearChanged()
+		{
+			if (_changed == 0)
+				return;
+{{- range .Fields}}
+{{- if not .NoSync}}
+{{- if .Repeated}}
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearChanged();
+{{- else if .Map}}
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearChanged();
+{{- else if eq .TypeKind "component"}}
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearChanged();
+{{- end}}
+{{- end}}
+{{- end}}
+			_changed = 0;
+			_version++;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+{{- range .Fields}}
+{{- if not .NoPersist}}
+{{- if .Repeated}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- else if .Map}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- else if eq .TypeKind "component"}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- end}}
+{{- end}}
+{{- end}}
+			_persistChanged = 0;
+			_persistVersion++;
+		}
+
+		public void MergeChangeFrom(byte[] buffer)
 		{
 			ReadOnlySpan<byte> readOnlySpan = new ReadOnlySpan<byte>(buffer);
 			Kdsync.ParseContext.Initialize(readOnlySpan, out var ctx);
 			MergeFrom(ref ctx);
+		}
+
+		public void MergeFrom(byte[] buffer, ulong version, ulong persistVersion)
+		{
+			MergeChangeFrom(buffer);
+			ClearChanged();
+			ClearPersistChanged();
+			_version = version;
+			_persistVersion = persistVersion;
 		}
 
 		private void UpdateChanged(long n, Kdsync.ChangedType type)
@@ -796,9 +999,51 @@
 		}
 {{- template "Message" .}}
 
+		public void ClearChanged()
+		{
+			if (_changed == 0)
+				return;
+{{- range .Fields}}
+{{- if not .NoSync}}
+{{- if .Repeated}}
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearChanged();
+{{- else if .Map}}
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearChanged();
+{{- else if eq .TypeKind "component"}}
+			if ((_changed & 0x01L) != 0 || (_changed & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearChanged();
+{{- end}}
+{{- end}}
+{{- end}}
+			_changed = 0;
+		}
+
+		public void ClearPersistChanged()
+		{
+			if (_persistChanged == 0)
+				return;
+{{- range .Fields}}
+{{- if not .NoPersist}}
+{{- if .Repeated}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- else if .Map}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- else if eq .TypeKind "component"}}
+			if ((_persistChanged & 0x01L) != 0 || (_persistChanged & (0x01L << {{.Number}})) != 0)
+				{{template "FieldName" .}}.ClearPersistChanged();
+{{- end}}
+{{- end}}
+{{- end}}
+			_persistChanged = 0;
+		}
+
 		private Kdsync.ChangedFunc? _changedParent;
 
-		public void MergeFrom(byte[] buffer)
+		public void MergeChangeFrom(byte[] buffer)
 		{
 			ReadOnlySpan<byte> readOnlySpan = new ReadOnlySpan<byte>(buffer);
 			Kdsync.ParseContext.Initialize(readOnlySpan, out var ctx);

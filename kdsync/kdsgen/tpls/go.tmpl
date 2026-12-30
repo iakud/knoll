@@ -231,7 +231,40 @@ func (x *{{$MessageName}}) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *{{$MessageName}}) Unmarshal(b []byte) error {
+func (x *{{$MessageName}}) MarshalPersistChange(b []byte) ([]byte, error) {
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+{{- range .Fields}}
+	if x.persistDirty&(uint64(0x01)<<{{.Number}}) != 0 {
+{{- if .Repeated}}
+		if b, err = wire.MarshalMessagePersistChange(b, {{.Number}}, &x.xxx_hidden_{{.Name}}); err != nil {
+			return b, err
+		}
+{{- else if .Map}}
+		if b, err = wire.MarshalMessagePersistChange(b, {{.Number}}, &x.xxx_hidden_{{.Name}}); err != nil {
+			return b, err
+		}
+{{- else if eq .TypeKind "component"}}
+		if b, err = wire.MarshalMessagePersistChange(b, {{.Number}}, x.xxx_hidden_{{.Name}}); err != nil {
+			return b, err
+		}
+{{- else if eq .TypeKind "enum"}}
+		if b, err = wire.MarshalEnum(b, {{.Number}}, x.xxx_hidden_{{.Name}}); err != nil {
+			return b, err
+		}
+{{- else}}
+		if b, err = wire.Marshal{{ucFirst .Type}}(b, {{.Number}}, x.xxx_hidden_{{.Name}}); err != nil {
+			return b, err
+		}
+{{- end}}
+	}
+{{- end}}
+	return b, err
+}
+
+func (x *{{$MessageName}}) UnmarshalChange(b []byte) error {
 	for len(b) > 0 {
 		num, wtyp, tagLen, err := wire.ConsumeTag(b)
 		if err != nil {
@@ -350,7 +383,12 @@ func (x *{{$MessageName}}) WriteJSON(e *kdsjson.Encoder) error {
 {{- /* ENTITY */ -}}
 {{- define "Entity"}}
 type {{.Name}} struct {
-	id int64
+	id             int64
+	version        uint64
+	persistVersion uint64
+	syncVersion    uint64
+	dirty          uint64
+	persistDirty   uint64
 {{- range .Fields}}
 {{- if .Repeated}}
 	xxx_hidden_{{.Name}} {{template "RepeatedType" .}}
@@ -362,9 +400,6 @@ type {{.Name}} struct {
 	xxx_hidden_{{.Name}} {{template "Type" .Type}}
 {{- end}}
 {{- end}}
-
-	dirty        uint64
-	persistDirty uint64
 }
 
 func New{{.Name}}(id int64) *{{.Name}} {
@@ -386,6 +421,33 @@ func New{{.Name}}(id int64) *{{.Name}} {
 
 func (x *{{.Name}}) Id() int64 {
 	return x.id
+}
+
+func (x *{{.Name}}) Version() uint64 {
+	return x.version
+}
+
+func (x *{{.Name}}) PersistVersion() uint64 {
+	return x.persistVersion
+}
+
+func (x *{{.Name}}) UpdateSyncVersion(version uint64) {
+	x.syncVersion = version
+}
+
+func (x *{{.Name}}) SyncVersion() uint64 {
+	return x.syncVersion
+}
+
+func (x *{{.Name}}) Unmarshal(b []byte, version uint64, persistVersion uint64) error {
+	if err := x.UnmarshalChange(b); err != nil {
+		return err
+	}
+	x.ClearDirty()
+	x.ClearPersistDirty()
+	x.version = version
+	x.persistVersion = persistVersion
+	return nil
 }
 {{- template "Message" .}}
 
@@ -440,6 +502,7 @@ func (x *{{.Name}}) ClearDirty() {
 {{- end}}
 {{- end}}
 	x.dirty = 0
+	x.version++
 }
 
 func (x *{{.Name}}) ClearPersistDirty() {
@@ -464,6 +527,7 @@ func (x *{{.Name}}) ClearPersistDirty() {
 {{- end}}
 {{- end}}
 	x.persistDirty = 0
+	x.persistVersion++
 }
 
 func (x *{{.Name}}) CheckPersistDirty() bool {

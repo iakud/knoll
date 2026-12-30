@@ -61,7 +61,7 @@ namespace KdsTest
                 var data = new byte[length];
                 Marshal.Copy(dataPtr, data, 0, length);
 
-                _all.MergeFrom(data);
+                _all.MergeChangeFrom(data);
                 _all.RaiseChanged();
                 _all.ClearChanged();
 
@@ -92,7 +92,9 @@ namespace KdsTest
                 TestChangeWrite();
                 TestPartialChange();
                 TestWholeDirty();
+                TestVersion();
                 TestPersistChanged();
+                TestPersistChangeWrite();
                 if (_failed > 0)
                 {
                     Console.Out.WriteLine($"Test failed: {_failed} check(s)");
@@ -149,7 +151,7 @@ namespace KdsTest
         {
             var source = CreateBaseline();
             var target = new All(0);
-            target.MergeFrom(source.ToByteArray());
+            target.MergeChangeFrom(source.ToByteArray());
             target.ClearChanged();
 
             Check(!source.CheckChanged(), "source should be clean after ClearChanged");
@@ -179,7 +181,7 @@ namespace KdsTest
             CheckEqual(changeSize, data.Length, "change size should equal CalculateChangeSize");
             Check(data.Length < source.CalculateSize(), "change data should be smaller than full data");
 
-            target.MergeFrom(data);
+            target.MergeChangeFrom(data);
             CheckEqual(source.ToString(), target.ToString(), "target state after applying change");
 
             CheckEqual(777, target.Types.Int32Val, "scalar component field");
@@ -224,7 +226,7 @@ namespace KdsTest
             source.Maps.Int64ItemDataMap[2] = newItem;
             source.Maps.Int64ItemDataMap[1].Count = 42;
 
-            target.MergeFrom(source.ToChangeByteArray());
+            target.MergeChangeFrom(source.ToChangeByteArray());
 
             CheckEqual(777, target.Types.Int32Val, "changed scalar field is applied");
             CheckEqual(4242, target.Types.Int64Val, "untouched scalar field is not written");
@@ -315,6 +317,54 @@ namespace KdsTest
             Check(!all.Maps.Int64ItemDataMap[1].CheckChanged(), "ClearChanged clears map message child sync changed");
         }
 
+        private static void TestPersistChangeWrite()
+        {
+            var source = CreateBaseline();
+            source.ClearPersistChanged();
+            var target = new All(0);
+            target.MergeChangeFrom(source.ToByteArray());
+            target.ClearPersistChanged();
+
+            // nopersist field is not written to persist change
+            source.Lists.FloatList.Add(9.5f);
+            CheckEqual(0, source.CalculatePersistChangeSize(), "nopersist field does not affect persist change size");
+            CheckEqual(0, source.ToPersistChangeByteArray().Length, "nopersist field does not write persist change");
+
+            // normal fields, component and maps are written
+            source.Types.Int32Val = 777;
+            source.Types.ItemData.Name = "persist_changed";
+            source.Maps.Int32Int32Map[11] = 111;
+            source.Maps.Int32Int32Map[1] = 101;
+            source.Maps.Int32Int32Map.Remove(2);
+            source.Maps.StringDoubleMap.Clear();
+            var newItem = new ItemData();
+            newItem.Id = 3;
+            newItem.Name = "persist_new_item";
+            newItem.Count = 5;
+            source.Maps.Int64ItemDataMap[2] = newItem;
+            source.Maps.Int64ItemDataMap[1].Count = 42;
+
+            int size = source.CalculatePersistChangeSize();
+            byte[] data = source.ToPersistChangeByteArray();
+            Check(data.Length > 0, "persist change data should not be empty");
+            CheckEqual(size, data.Length, "persist change size should equal CalculatePersistChangeSize");
+
+            target.MergeChangeFrom(data);
+            CheckEqual(777, target.Types.Int32Val, "persist changed scalar component field");
+            CheckEqual("persist_changed", target.Types.ItemData.Name, "persist changed nested component field");
+            CheckEqual(101, target.Maps.Int32Int32Map[1], "persist updated map entry");
+            Check(!target.Maps.Int32Int32Map.ContainsKey(2), "persist deleted map entry");
+            CheckEqual(111, target.Maps.Int32Int32Map[11], "persist added map entry");
+            CheckEqual(0, target.Maps.StringDoubleMap.Count, "persist cleared map");
+            CheckEqual("persist_new_item", target.Maps.Int64ItemDataMap[2].Name, "persist new message map entry");
+            CheckEqual(42, target.Maps.Int64ItemDataMap[1].Count, "persist updated message map entry");
+
+            source.ClearPersistChanged();
+            CheckEqual(0, source.CalculatePersistChangeSize(), "persist change size after ClearPersistChanged");
+            CheckEqual(0, source.ToPersistChangeByteArray().Length, "persist change data after ClearPersistChanged");
+            Check(source.CheckChanged(), "ClearPersistChanged keeps sync changed");
+        }
+
         private static void TestWholeDirty()
         {
             var all = new All(0);
@@ -326,6 +376,43 @@ namespace KdsTest
             item.Id = 1;
             CheckEqual(item.CalculateSize(), item.CalculateChangeSize(), "new component writes full size");
             Check(ByteArrayEqual(item.ToByteArray(), item.ToChangeByteArray()), "new component writes full data");
+        }
+
+        private static void TestVersion()
+        {
+            var all = new All(0);
+            CheckEqual(0UL, all.Version, "initial version");
+            CheckEqual(0UL, all.PersistVersion, "initial persist version");
+
+            all.ClearChanged();
+            CheckEqual(1UL, all.Version, "ClearChanged increments version");
+            CheckEqual(0UL, all.PersistVersion, "ClearChanged does not change persist version");
+            all.ClearChanged();
+            CheckEqual(1UL, all.Version, "clean ClearChanged does not increment version");
+
+            all.ClearPersistChanged();
+            CheckEqual(1UL, all.PersistVersion, "ClearPersistChanged increments persist version");
+            all.ClearPersistChanged();
+            CheckEqual(1UL, all.PersistVersion, "clean ClearPersistChanged does not increment persist version");
+
+            CheckEqual(0UL, all.SyncVersion, "initial sync version");
+            all.UpdateSyncVersion(7);
+            CheckEqual(7UL, all.SyncVersion, "UpdateSyncVersion");
+            CheckEqual(1UL, all.Version, "UpdateSyncVersion does not change version");
+            all.Types.Int32Val = 1;
+            all.ClearChanged();
+            CheckEqual(2UL, all.Version, "version increments independently of sync version");
+            all.Types.Int32Val = 2;
+            all.ClearPersistChanged();
+            CheckEqual(2UL, all.PersistVersion, "persist version increments independently of sync version");
+            CheckEqual(7UL, all.SyncVersion, "clearing does not change sync version");
+
+            var restored = new All(0);
+            restored.MergeFrom(all.ToByteArray(), 11, 22);
+            CheckEqual(11UL, restored.Version, "MergeFrom sets version");
+            CheckEqual(22UL, restored.PersistVersion, "MergeFrom sets persist version");
+            Check(!restored.CheckChanged(), "MergeFrom target is clean");
+            Check(!restored.CheckPersistChanged(), "MergeFrom target persist is clean");
         }
 
         private static bool ByteArrayEqual(byte[] a, byte[] b)

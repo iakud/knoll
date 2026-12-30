@@ -12,15 +12,15 @@ import (
 type ItemType int32
 
 const (
-	ItemType_ItemTypeNone   ItemType = 0
+	ItemType_ItemTypeNone ItemType = 0
 	ItemType_ItemTypeWeapon ItemType = 1
-	ItemType_ItemTypeArmor  ItemType = 2
+	ItemType_ItemTypeArmor ItemType = 2
 	ItemType_ItemTypePotion ItemType = 3
 )
 
 type ItemData struct {
-	xxx_hidden_Id    int32
-	xxx_hidden_Name  string
+	xxx_hidden_Id int32
+	xxx_hidden_Name string
 	xxx_hidden_Count int32
 
 	dirty        uint64
@@ -108,7 +108,30 @@ func (x *ItemData) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *ItemData) Unmarshal(b []byte) error {
+func (x *ItemData) MarshalPersistChange(b []byte) ([]byte, error) {
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalInt32(b, 1, x.xxx_hidden_Id); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalString(b, 2, x.xxx_hidden_Name); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalInt32(b, 3, x.xxx_hidden_Count); err != nil {
+			return b, err
+		}
+	}
+	return b, err
+}
+
+func (x *ItemData) UnmarshalChange(b []byte) error {
 	for len(b) > 0 {
 		num, wtyp, tagLen, err := wire.ConsumeTag(b)
 		if err != nil {

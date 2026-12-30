@@ -531,7 +531,7 @@ namespace Kdsync
             foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _updates.Contains(kvp.Key)))
             {
                 ctx.WriteTag(EntriesFieldNumber, WireType.LengthDelimited);
-                ctx.WriteLength(CalculateChangeEntrySize(kvp, keyCodec, valueCodec));
+                ctx.WriteLength(CalculateEntrySize(kvp, keyCodec, valueCodec));
                 ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
                 keyCodec.ValueWriter(ref ctx, kvp.Key);
                 ctx.WriteTag(ValueFieldNumber, valueCodec.WireType);
@@ -562,17 +562,76 @@ namespace Kdsync
 
             foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _updates.Contains(kvp.Key)))
             {
-                int entrySize = CalculateChangeEntrySize(kvp, keyCodec, valueCodec);
+                int entrySize = CalculateEntrySize(kvp, keyCodec, valueCodec);
                 size += WriteComputeSize.ComputeTagSize(EntriesFieldNumber) + WriteComputeSize.ComputeLengthSize(entrySize) + entrySize;
             }
             return size;
         }
 
-        private int CalculateChangeEntrySize(KeyValuePair<TKey, TValue> kvp, FieldCodec<TKey> keyCodec, FieldCodec<TValue> valueCodec)
+        public void WritePersistChangeTo(ref WriteContext ctx, Codec codec)
         {
-            int valueSize = valueCodec.ValueSizeCalculator(kvp.Value);
-            return WriteComputeSize.ComputeTagSize(KeyFieldNumber) + keyCodec.ValueSizeCalculator(kvp.Key)
-                 + WriteComputeSize.ComputeTagSize(ValueFieldNumber) + valueSize;
+            FieldCodec<TKey> keyCodec = codec.KeyCodec;
+            FieldCodec<TValue> valueCodec = codec.ValueCodec;
+
+            if (_persistClear)
+            {
+                ctx.WriteTag(ClearFieldNumber, WireType.Varint);
+                ctx.WriteBool(true);
+            }
+
+            if (_persistDeletes.Count > 0)
+            {
+                int deleteSize = 0;
+                foreach (TKey key in _persistDeletes)
+                {
+                    deleteSize += keyCodec.ValueSizeCalculator(key);
+                }
+                ctx.WriteTag(DeletesFieldNumber, WireType.LengthDelimited);
+                ctx.WriteLength(deleteSize);
+                foreach (TKey key in GetSortedKeysCopy(_persistDeletes))
+                {
+                    keyCodec.ValueWriter(ref ctx, key);
+                }
+            }
+
+            foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _persistUpdates.Contains(kvp.Key)))
+            {
+                ctx.WriteTag(EntriesFieldNumber, WireType.LengthDelimited);
+                ctx.WriteLength(CalculateEntrySize(kvp, keyCodec, valueCodec));
+                ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
+                keyCodec.ValueWriter(ref ctx, kvp.Key);
+                ctx.WriteTag(ValueFieldNumber, valueCodec.WireType);
+                valueCodec.ValueWriter(ref ctx, kvp.Value);
+            }
+        }
+
+        public int CalculatePersistChangeSize(Codec codec)
+        {
+            FieldCodec<TKey> keyCodec = codec.KeyCodec;
+            FieldCodec<TValue> valueCodec = codec.ValueCodec;
+            int size = 0;
+
+            if (_persistClear)
+            {
+                size += WriteComputeSize.ComputeTagSize(ClearFieldNumber) + WriteComputeSize.BoolSize;
+            }
+
+            if (_persistDeletes.Count > 0)
+            {
+                int deleteSize = 0;
+                foreach (TKey key in _persistDeletes)
+                {
+                    deleteSize += keyCodec.ValueSizeCalculator(key);
+                }
+                size += WriteComputeSize.ComputeTagSize(DeletesFieldNumber) + WriteComputeSize.ComputeLengthSize(deleteSize) + deleteSize;
+            }
+
+            foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _persistUpdates.Contains(kvp.Key)))
+            {
+                int entrySize = CalculateEntrySize(kvp, keyCodec, valueCodec);
+                size += WriteComputeSize.ComputeTagSize(EntriesFieldNumber) + WriteComputeSize.ComputeLengthSize(entrySize) + entrySize;
+            }
+            return size;
         }
 
         private static IEnumerable<TKey> GetSortedKeysCopy(IEnumerable<TKey> keys)

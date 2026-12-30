@@ -40,10 +40,11 @@ type UnmarshalFunc func(b []byte) error
 type Marshaler interface {
 	Marshal(b []byte) ([]byte, error)
 	MarshalChange(b []byte) ([]byte, error)
+	MarshalPersistChange(b []byte) ([]byte, error)
 }
 
 type Unmarshaler interface {
-	Unmarshal(b []byte) error
+	UnmarshalChange(b []byte) error
 }
 
 func AppendTag(b []byte, num Number, typ Type) []byte {
@@ -127,6 +128,18 @@ func AppendMessageChange(b []byte, m Marshaler) ([]byte, error) {
 	var err error
 	b, pos = AppendSpeculativeLength(b)
 	b, err = m.MarshalChange(b)
+	if err != nil {
+		return b, err
+	}
+	b = FinishSpeculativeLength(b, pos)
+	return b, nil
+}
+
+func AppendMessagePersistChange(b []byte, m Marshaler) ([]byte, error) {
+	var pos int
+	var err error
+	b, pos = AppendSpeculativeLength(b)
+	b, err = m.MarshalPersistChange(b)
 	if err != nil {
 		return b, err
 	}
@@ -427,7 +440,7 @@ func ConsumeMessage(b []byte, m Unmarshaler) (int, error) {
 	if n < 0 {
 		return 0, ErrDecode
 	}
-	if err := m.Unmarshal(b); err != nil {
+	if err := m.UnmarshalChange(b); err != nil {
 		return 0, err
 	}
 	return n, nil

@@ -30,6 +30,13 @@ namespace Kdsync
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void WriteMessagePersistChange(ref WriteContext ctx, IMessage value)
+        {
+            WritingPrimitives.WriteLength(ref ctx.buffer, ref ctx.state, value.CalculatePersistChangeSize());
+            value.WritePersistChangeTo(ref ctx);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void WriteTimestamp(ref WriteContext ctx, Timestamp value)
         {
             ctx.WriteLength(WriteComputeSize.ComputeTimestampContentSize(value));

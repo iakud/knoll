@@ -33,7 +33,8 @@ type Repeated[T any] interface {
 	ClearPersistDirty()
 	Marshal(b []byte) ([]byte, error)
 	MarshalChange(b []byte) ([]byte, error)
-	Unmarshal(b []byte) error
+	MarshalPersistChange(b []byte) ([]byte, error)
+	UnmarshalChange(b []byte) error
 	WriteJSON(e *kdsjson.Encoder) error
 }
 
@@ -243,7 +244,11 @@ func (x *RepeatedField[E]) MarshalChange(b []byte) ([]byte, error) {
 	return x.Marshal(b)
 }
 
-func (x *RepeatedField[E]) Unmarshal(b []byte) error {
+func (x *RepeatedField[E]) MarshalPersistChange(b []byte) ([]byte, error) {
+	return x.Marshal(b)
+}
+
+func (x *RepeatedField[E]) UnmarshalChange(b []byte) error {
 	var data []E
 	for len(b) > 0 {
 		v, n, err := x.fieldCodec.Unmarshal(b)
@@ -459,7 +464,11 @@ func (x *RepeatedEnum[E]) MarshalChange(b []byte) ([]byte, error) {
 	return x.Marshal(b)
 }
 
-func (x *RepeatedEnum[E]) Unmarshal(b []byte) error {
+func (x *RepeatedEnum[E]) MarshalPersistChange(b []byte) ([]byte, error) {
+	return x.Marshal(b)
+}
+
+func (x *RepeatedEnum[E]) UnmarshalChange(b []byte) error {
 	var data []E
 	for len(b) > 0 {
 		v, n, err := wire.ConsumeEnum[E](b)
@@ -736,7 +745,11 @@ func (x *RepeatedMessage[T, E]) MarshalChange(b []byte) ([]byte, error) {
 	return x.Marshal(b)
 }
 
-func (x *RepeatedMessage[T, E]) Unmarshal(b []byte) error {
+func (x *RepeatedMessage[T, E]) MarshalPersistChange(b []byte) ([]byte, error) {
+	return x.Marshal(b)
+}
+
+func (x *RepeatedMessage[T, E]) UnmarshalChange(b []byte) error {
 	var data []E
 	for len(b) > 0 {
 		var v E = x.fieldType.New()

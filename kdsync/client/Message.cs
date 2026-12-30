@@ -14,6 +14,8 @@ namespace Kdsync
         int CalculateSize();
         void WriteChangeTo(ref WriteContext ctx);
         int CalculateChangeSize();
+        void WritePersistChangeTo(ref WriteContext ctx);
+        int CalculatePersistChangeSize();
     }
 
     [Flags]

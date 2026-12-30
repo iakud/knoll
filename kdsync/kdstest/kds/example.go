@@ -12,13 +12,15 @@ import (
 )
 
 type All struct {
-	id               int64
+	id             int64
+	version        uint64
+	persistVersion uint64
+	syncVersion    uint64
+	dirty          uint64
+	persistDirty   uint64
 	xxx_hidden_Types *AllType
 	xxx_hidden_Lists *AllList
-	xxx_hidden_Maps  *AllMap
-
-	dirty        uint64
-	persistDirty uint64
+	xxx_hidden_Maps *AllMap
 }
 
 func NewAll(id int64) *All {
@@ -34,6 +36,33 @@ func NewAll(id int64) *All {
 
 func (x *All) Id() int64 {
 	return x.id
+}
+
+func (x *All) Version() uint64 {
+	return x.version
+}
+
+func (x *All) PersistVersion() uint64 {
+	return x.persistVersion
+}
+
+func (x *All) UpdateSyncVersion(version uint64) {
+	x.syncVersion = version
+}
+
+func (x *All) SyncVersion() uint64 {
+	return x.syncVersion
+}
+
+func (x *All) Unmarshal(b []byte, version uint64, persistVersion uint64) error {
+	if err := x.UnmarshalChange(b); err != nil {
+		return err
+	}
+	x.ClearDirty()
+	x.ClearPersistDirty()
+	x.version = version
+	x.persistVersion = persistVersion
+	return nil
 }
 
 func (x *All) GetTypes() *AllType {
@@ -112,7 +141,30 @@ func (x *All) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *All) Unmarshal(b []byte) error {
+func (x *All) MarshalPersistChange(b []byte) ([]byte, error) {
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 1, x.xxx_hidden_Types); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 2, x.xxx_hidden_Lists); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 3, x.xxx_hidden_Maps); err != nil {
+			return b, err
+		}
+	}
+	return b, err
+}
+
+func (x *All) UnmarshalChange(b []byte) error {
 	for len(b) > 0 {
 		num, wtyp, tagLen, err := wire.ConsumeTag(b)
 		if err != nil {
@@ -198,6 +250,7 @@ func (x *All) ClearDirty() {
 		x.xxx_hidden_Maps.ClearDirty()
 	}
 	x.dirty = 0
+	x.version++
 }
 
 func (x *All) ClearPersistDirty() {
@@ -214,6 +267,7 @@ func (x *All) ClearPersistDirty() {
 		x.xxx_hidden_Maps.ClearPersistDirty()
 	}
 	x.persistDirty = 0
+	x.persistVersion++
 }
 
 func (x *All) CheckPersistDirty() bool {
@@ -226,26 +280,26 @@ func (x *All) String() string {
 }
 
 type AllType struct {
-	xxx_hidden_Int32Val     int32
-	xxx_hidden_Int64Val     int64
-	xxx_hidden_Uint32Val    uint32
-	xxx_hidden_Uint64Val    uint64
-	xxx_hidden_Sint32Val    int32
-	xxx_hidden_Sint64Val    int64
-	xxx_hidden_Fixed32Val   uint32
-	xxx_hidden_Fixed64Val   uint64
-	xxx_hidden_Sfixed32Val  int32
-	xxx_hidden_Sfixed64Val  int64
-	xxx_hidden_FloatVal     float32
-	xxx_hidden_DoubleVal    float64
-	xxx_hidden_BoolVal      bool
-	xxx_hidden_StringVal    string
-	xxx_hidden_BytesVal     []byte
+	xxx_hidden_Int32Val int32
+	xxx_hidden_Int64Val int64
+	xxx_hidden_Uint32Val uint32
+	xxx_hidden_Uint64Val uint64
+	xxx_hidden_Sint32Val int32
+	xxx_hidden_Sint64Val int64
+	xxx_hidden_Fixed32Val uint32
+	xxx_hidden_Fixed64Val uint64
+	xxx_hidden_Sfixed32Val int32
+	xxx_hidden_Sfixed64Val int64
+	xxx_hidden_FloatVal float32
+	xxx_hidden_DoubleVal float64
+	xxx_hidden_BoolVal bool
+	xxx_hidden_StringVal string
+	xxx_hidden_BytesVal []byte
 	xxx_hidden_TimestampVal time.Time
-	xxx_hidden_DurationVal  time.Duration
-	xxx_hidden_EmptyVal     struct{}
-	xxx_hidden_EnumVal      ItemType
-	xxx_hidden_ItemData     *ItemData
+	xxx_hidden_DurationVal time.Duration
+	xxx_hidden_EmptyVal struct{}
+	xxx_hidden_EnumVal ItemType
+	xxx_hidden_ItemData *ItemData
 
 	dirty        uint64
 	persistDirty uint64
@@ -674,7 +728,115 @@ func (x *AllType) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *AllType) Unmarshal(b []byte) error {
+func (x *AllType) MarshalPersistChange(b []byte) ([]byte, error) {
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalInt32(b, 1, x.xxx_hidden_Int32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalInt64(b, 2, x.xxx_hidden_Int64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalUint32(b, 3, x.xxx_hidden_Uint32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<4) != 0 {
+		if b, err = wire.MarshalUint64(b, 4, x.xxx_hidden_Uint64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<5) != 0 {
+		if b, err = wire.MarshalSint32(b, 5, x.xxx_hidden_Sint32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<6) != 0 {
+		if b, err = wire.MarshalSint64(b, 6, x.xxx_hidden_Sint64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<7) != 0 {
+		if b, err = wire.MarshalFixed32(b, 7, x.xxx_hidden_Fixed32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<8) != 0 {
+		if b, err = wire.MarshalFixed64(b, 8, x.xxx_hidden_Fixed64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<9) != 0 {
+		if b, err = wire.MarshalSfixed32(b, 9, x.xxx_hidden_Sfixed32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<10) != 0 {
+		if b, err = wire.MarshalSfixed64(b, 10, x.xxx_hidden_Sfixed64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<11) != 0 {
+		if b, err = wire.MarshalFloat(b, 11, x.xxx_hidden_FloatVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<12) != 0 {
+		if b, err = wire.MarshalDouble(b, 12, x.xxx_hidden_DoubleVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<13) != 0 {
+		if b, err = wire.MarshalBool(b, 13, x.xxx_hidden_BoolVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<14) != 0 {
+		if b, err = wire.MarshalString(b, 14, x.xxx_hidden_StringVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<15) != 0 {
+		if b, err = wire.MarshalBytes(b, 15, x.xxx_hidden_BytesVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<16) != 0 {
+		if b, err = wire.MarshalTimestamp(b, 16, x.xxx_hidden_TimestampVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<17) != 0 {
+		if b, err = wire.MarshalDuration(b, 17, x.xxx_hidden_DurationVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<18) != 0 {
+		if b, err = wire.MarshalEmpty(b, 18, x.xxx_hidden_EmptyVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<19) != 0 {
+		if b, err = wire.MarshalEnum(b, 19, x.xxx_hidden_EnumVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<20) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 20, x.xxx_hidden_ItemData); err != nil {
+			return b, err
+		}
+	}
+	return b, err
+}
+
+func (x *AllType) UnmarshalChange(b []byte) error {
 	for len(b) > 0 {
 		num, wtyp, tagLen, err := wire.ConsumeTag(b)
 		if err != nil {
@@ -931,19 +1093,19 @@ var message_AllType_type = kdsync.MessageType[AllType, *AllType]{
 }
 
 type AllList struct {
-	xxx_hidden_Int32List     kdsync.RepeatedField[int32]
-	xxx_hidden_Uint32List    kdsync.RepeatedField[uint32]
-	xxx_hidden_Int64List     kdsync.RepeatedField[int64]
-	xxx_hidden_Uint64List    kdsync.RepeatedField[uint64]
-	xxx_hidden_FloatList     kdsync.RepeatedField[float32]
-	xxx_hidden_DoubleList    kdsync.RepeatedField[float64]
-	xxx_hidden_BoolList      kdsync.RepeatedField[bool]
-	xxx_hidden_StringList    kdsync.RepeatedField[string]
+	xxx_hidden_Int32List kdsync.RepeatedField[int32]
+	xxx_hidden_Uint32List kdsync.RepeatedField[uint32]
+	xxx_hidden_Int64List kdsync.RepeatedField[int64]
+	xxx_hidden_Uint64List kdsync.RepeatedField[uint64]
+	xxx_hidden_FloatList kdsync.RepeatedField[float32]
+	xxx_hidden_DoubleList kdsync.RepeatedField[float64]
+	xxx_hidden_BoolList kdsync.RepeatedField[bool]
+	xxx_hidden_StringList kdsync.RepeatedField[string]
 	xxx_hidden_TimestampList kdsync.RepeatedField[time.Time]
-	xxx_hidden_DurationList  kdsync.RepeatedField[time.Duration]
-	xxx_hidden_EmptyList     kdsync.RepeatedField[struct{}]
-	xxx_hidden_EnumList      kdsync.RepeatedEnum[ItemType]
-	xxx_hidden_ItemList      kdsync.RepeatedMessage[ItemData, *ItemData]
+	xxx_hidden_DurationList kdsync.RepeatedField[time.Duration]
+	xxx_hidden_EmptyList kdsync.RepeatedField[struct{}]
+	xxx_hidden_EnumList kdsync.RepeatedEnum[ItemType]
+	xxx_hidden_ItemList kdsync.RepeatedMessage[ItemData, *ItemData]
 
 	dirty        uint64
 	persistDirty uint64
@@ -1230,7 +1392,80 @@ func (x *AllList) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *AllList) Unmarshal(b []byte) error {
+func (x *AllList) MarshalPersistChange(b []byte) ([]byte, error) {
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 1, &x.xxx_hidden_Int32List); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 2, &x.xxx_hidden_Uint32List); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 3, &x.xxx_hidden_Int64List); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<4) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 4, &x.xxx_hidden_Uint64List); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<5) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 5, &x.xxx_hidden_FloatList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<6) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 6, &x.xxx_hidden_DoubleList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<7) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 7, &x.xxx_hidden_BoolList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<8) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 8, &x.xxx_hidden_StringList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<9) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 9, &x.xxx_hidden_TimestampList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<10) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 10, &x.xxx_hidden_DurationList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<11) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 11, &x.xxx_hidden_EmptyList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<12) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 12, &x.xxx_hidden_EnumList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<13) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 13, &x.xxx_hidden_ItemList); err != nil {
+			return b, err
+		}
+	}
+	return b, err
+}
+
+func (x *AllList) UnmarshalChange(b []byte) error {
 	for len(b) > 0 {
 		num, wtyp, tagLen, err := wire.ConsumeTag(b)
 		if err != nil {
@@ -1464,20 +1699,20 @@ var message_AllList_type = kdsync.MessageType[AllList, *AllList]{
 }
 
 type AllMap struct {
-	xxx_hidden_Int32Int32Map      kdsync.MapField[int32, int32]
-	xxx_hidden_Int64Int64Map      kdsync.MapField[int64, int64]
-	xxx_hidden_Uint32Uint32Map    kdsync.MapField[uint32, uint32]
-	xxx_hidden_Uint64Uint64Map    kdsync.MapField[uint64, uint64]
-	xxx_hidden_BoolFloatMap       kdsync.MapField[bool, float32]
-	xxx_hidden_StringDoubleMap    kdsync.MapField[string, float64]
-	xxx_hidden_Int32BoolMap       kdsync.MapField[int32, bool]
-	xxx_hidden_Int64StringMap     kdsync.MapField[int64, string]
-	xxx_hidden_Uint32BytesMap     kdsync.MapField[uint32, []byte]
+	xxx_hidden_Int32Int32Map kdsync.MapField[int32, int32]
+	xxx_hidden_Int64Int64Map kdsync.MapField[int64, int64]
+	xxx_hidden_Uint32Uint32Map kdsync.MapField[uint32, uint32]
+	xxx_hidden_Uint64Uint64Map kdsync.MapField[uint64, uint64]
+	xxx_hidden_BoolFloatMap kdsync.MapField[bool, float32]
+	xxx_hidden_StringDoubleMap kdsync.MapField[string, float64]
+	xxx_hidden_Int32BoolMap kdsync.MapField[int32, bool]
+	xxx_hidden_Int64StringMap kdsync.MapField[int64, string]
+	xxx_hidden_Uint32BytesMap kdsync.MapField[uint32, []byte]
 	xxx_hidden_Uint64TimestampMap kdsync.MapField[uint64, time.Time]
-	xxx_hidden_BoolDurationMap    kdsync.MapField[bool, time.Duration]
-	xxx_hidden_StringEmptyMap     kdsync.MapField[string, struct{}]
-	xxx_hidden_Int32ItemTypeMap   kdsync.MapEnum[int32, ItemType]
-	xxx_hidden_Int64ItemDataMap   kdsync.MapMessage[int64, ItemData, *ItemData]
+	xxx_hidden_BoolDurationMap kdsync.MapField[bool, time.Duration]
+	xxx_hidden_StringEmptyMap kdsync.MapField[string, struct{}]
+	xxx_hidden_Int32ItemTypeMap kdsync.MapEnum[int32, ItemType]
+	xxx_hidden_Int64ItemDataMap kdsync.MapMessage[int64, ItemData, *ItemData]
 
 	dirty        uint64
 	persistDirty uint64
@@ -1784,7 +2019,85 @@ func (x *AllMap) MarshalChange(b []byte) ([]byte, error) {
 	return b, err
 }
 
-func (x *AllMap) Unmarshal(b []byte) error {
+func (x *AllMap) MarshalPersistChange(b []byte) ([]byte, error) {
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 1, &x.xxx_hidden_Int32Int32Map); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 2, &x.xxx_hidden_Int64Int64Map); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 3, &x.xxx_hidden_Uint32Uint32Map); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<4) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 4, &x.xxx_hidden_Uint64Uint64Map); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<5) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 5, &x.xxx_hidden_BoolFloatMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<6) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 6, &x.xxx_hidden_StringDoubleMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<7) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 7, &x.xxx_hidden_Int32BoolMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<8) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 8, &x.xxx_hidden_Int64StringMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<9) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 9, &x.xxx_hidden_Uint32BytesMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<10) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 10, &x.xxx_hidden_Uint64TimestampMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<11) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 11, &x.xxx_hidden_BoolDurationMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<12) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 12, &x.xxx_hidden_StringEmptyMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<13) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 13, &x.xxx_hidden_Int32ItemTypeMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<14) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 14, &x.xxx_hidden_Int64ItemDataMap); err != nil {
+			return b, err
+		}
+	}
+	return b, err
+}
+
+func (x *AllMap) UnmarshalChange(b []byte) error {
 	for len(b) > 0 {
 		num, wtyp, tagLen, err := wire.ConsumeTag(b)
 		if err != nil {

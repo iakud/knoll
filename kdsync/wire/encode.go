@@ -23,6 +23,11 @@ func MarshalMessageChange(b []byte, num Number, m Marshaler) ([]byte, error) {
 	return AppendMessageChange(b, m)
 }
 
+func MarshalMessagePersistChange(b []byte, num Number, m Marshaler) ([]byte, error) {
+	b = protowire.AppendTag(b, num, protowire.BytesType)
+	return AppendMessagePersistChange(b, m)
+}
+
 func MarshalTimestamp(b []byte, num Number, v time.Time) ([]byte, error) {
 	b = protowire.AppendTag(b, num, protowire.BytesType)
 	return AppendTimestamp(b, v), nil
