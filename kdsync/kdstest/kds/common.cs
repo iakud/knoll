@@ -151,11 +151,11 @@ namespace Kds
 
 		public void WriteTo(ref Kdsync.WriteContext ctx)
 		{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(1, Kdsync.WireType.Varint);
 			ctx.WriteInt32(id_);
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteString(name_);
-			ctx.WriteTag(3, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(3, Kdsync.WireType.Varint);
 			ctx.WriteInt32(count_);
 		}
 
@@ -168,17 +168,17 @@ namespace Kds
 			}
 			if ((_changed & (0x01L << 1)) != 0)
 			{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(1, Kdsync.WireType.Varint);
 			ctx.WriteInt32(id_);
 			}
 			if ((_changed & (0x01L << 2)) != 0)
 			{
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteString(name_);
 			}
 			if ((_changed & (0x01L << 3)) != 0)
 			{
-			ctx.WriteTag(3, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(3, Kdsync.WireType.Varint);
 			ctx.WriteInt32(count_);
 			}
 		}

@@ -18,24 +18,24 @@ namespace Kdsync
 
             switch (WireFormat.GetTagWireType(state.lastTag))
             {
-                case WireFormat.WireType.StartGroup:
+                case WireType.StartGroup:
                     SkipGroup(ref buffer, ref state, state.lastTag);
                     break;
-                case WireFormat.WireType.EndGroup:
+                case WireType.EndGroup:
                     throw new InvalidException("SkipLastField called on an end-group tag, indicating that the corresponding start-group was missing");
-                case WireFormat.WireType.Fixed32:
+                case WireType.Fixed32:
                     ParsingPrimitives.ParseRawLittleEndian32(ref buffer, ref state);
                     break;
-                case WireFormat.WireType.Fixed64:
+                case WireType.Fixed64:
                     ParsingPrimitives.ParseRawLittleEndian64(ref buffer, ref state);
                     break;
-                case WireFormat.WireType.LengthDelimited:
+                case WireType.LengthDelimited:
                     {
                         int size = ParsingPrimitives.ParseLength(ref buffer, ref state);
                         ParsingPrimitives.SkipRawBytes(ref buffer, ref state, size);
                         break;
                     }
-                case WireFormat.WireType.Varint:
+                case WireType.Varint:
                     ParsingPrimitives.ParseRawVarint32(ref buffer, ref state);
                     break;
             }
@@ -58,7 +58,7 @@ namespace Kdsync
                     throw InvalidException.TruncatedMessage();
                 }
 
-                if (WireFormat.GetTagWireType(num) == WireFormat.WireType.EndGroup)
+                if (WireFormat.GetTagWireType(num) == WireType.EndGroup)
                 {
                     break;
                 }

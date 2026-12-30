@@ -180,11 +180,11 @@ namespace Kds
 
 		public void WriteTo(ref Kdsync.WriteContext ctx)
 		{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(1, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessage(types_);
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessage(lists_);
-			ctx.WriteTag(3, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(3, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessage(maps_);
 		}
 
@@ -197,17 +197,17 @@ namespace Kds
 			}
 			if ((_changed & (0x01L << 1)) != 0)
 			{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(1, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessageChange(types_);
 			}
 			if ((_changed & (0x01L << 2)) != 0)
 			{
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessageChange(lists_);
 			}
 			if ((_changed & (0x01L << 3)) != 0)
 			{
-			ctx.WriteTag(3, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(3, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessageChange(maps_);
 			}
 		}
@@ -749,43 +749,43 @@ namespace Kds
 
 		public void WriteTo(ref Kdsync.WriteContext ctx)
 		{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(1, Kdsync.WireType.Varint);
 			ctx.WriteInt32(int32Val_);
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(2, Kdsync.WireType.Varint);
 			ctx.WriteInt64(int64Val_);
-			ctx.WriteTag(3, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(3, Kdsync.WireType.Varint);
 			ctx.WriteUInt32(uint32Val_);
-			ctx.WriteTag(4, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(4, Kdsync.WireType.Varint);
 			ctx.WriteUInt64(uint64Val_);
-			ctx.WriteTag(6, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(6, Kdsync.WireType.Varint);
 			ctx.WriteSInt64(sint64Val_);
-			ctx.WriteTag(7, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag(7, Kdsync.WireType.Fixed32);
 			ctx.WriteFixed32(fixed32Val_);
-			ctx.WriteTag(8, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag(8, Kdsync.WireType.Fixed64);
 			ctx.WriteFixed64(fixed64Val_);
-			ctx.WriteTag(9, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag(9, Kdsync.WireType.Fixed32);
 			ctx.WriteSFixed32(sfixed32Val_);
-			ctx.WriteTag(10, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag(10, Kdsync.WireType.Fixed64);
 			ctx.WriteSFixed64(sfixed64Val_);
-			ctx.WriteTag(11, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag(11, Kdsync.WireType.Fixed32);
 			ctx.WriteFloat(floatVal_);
-			ctx.WriteTag(12, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag(12, Kdsync.WireType.Fixed64);
 			ctx.WriteDouble(doubleVal_);
-			ctx.WriteTag(13, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(13, Kdsync.WireType.Varint);
 			ctx.WriteBool(boolVal_);
-			ctx.WriteTag(14, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(14, Kdsync.WireType.LengthDelimited);
 			ctx.WriteString(stringVal_);
-			ctx.WriteTag(15, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(15, Kdsync.WireType.LengthDelimited);
 			ctx.WriteBytes(bytesVal_);
-			ctx.WriteTag(16, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(16, Kdsync.WireType.LengthDelimited);
 			ctx.WriteTimestamp(timestampVal_);
-			ctx.WriteTag(17, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(17, Kdsync.WireType.LengthDelimited);
 			ctx.WriteDuration(durationVal_);
-			ctx.WriteTag(18, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(18, Kdsync.WireType.LengthDelimited);
 			ctx.WriteEmpty(emptyVal_);
-			ctx.WriteTag(19, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(19, Kdsync.WireType.Varint);
 			ctx.WriteEnum(Convert.ToInt32(enumVal_));
-			ctx.WriteTag(20, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(20, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessage(itemData_);
 		}
 
@@ -798,97 +798,97 @@ namespace Kds
 			}
 			if ((_changed & (0x01L << 1)) != 0)
 			{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(1, Kdsync.WireType.Varint);
 			ctx.WriteInt32(int32Val_);
 			}
 			if ((_changed & (0x01L << 2)) != 0)
 			{
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(2, Kdsync.WireType.Varint);
 			ctx.WriteInt64(int64Val_);
 			}
 			if ((_changed & (0x01L << 3)) != 0)
 			{
-			ctx.WriteTag(3, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(3, Kdsync.WireType.Varint);
 			ctx.WriteUInt32(uint32Val_);
 			}
 			if ((_changed & (0x01L << 4)) != 0)
 			{
-			ctx.WriteTag(4, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(4, Kdsync.WireType.Varint);
 			ctx.WriteUInt64(uint64Val_);
 			}
 			if ((_changed & (0x01L << 6)) != 0)
 			{
-			ctx.WriteTag(6, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(6, Kdsync.WireType.Varint);
 			ctx.WriteSInt64(sint64Val_);
 			}
 			if ((_changed & (0x01L << 7)) != 0)
 			{
-			ctx.WriteTag(7, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag(7, Kdsync.WireType.Fixed32);
 			ctx.WriteFixed32(fixed32Val_);
 			}
 			if ((_changed & (0x01L << 8)) != 0)
 			{
-			ctx.WriteTag(8, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag(8, Kdsync.WireType.Fixed64);
 			ctx.WriteFixed64(fixed64Val_);
 			}
 			if ((_changed & (0x01L << 9)) != 0)
 			{
-			ctx.WriteTag(9, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag(9, Kdsync.WireType.Fixed32);
 			ctx.WriteSFixed32(sfixed32Val_);
 			}
 			if ((_changed & (0x01L << 10)) != 0)
 			{
-			ctx.WriteTag(10, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag(10, Kdsync.WireType.Fixed64);
 			ctx.WriteSFixed64(sfixed64Val_);
 			}
 			if ((_changed & (0x01L << 11)) != 0)
 			{
-			ctx.WriteTag(11, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag(11, Kdsync.WireType.Fixed32);
 			ctx.WriteFloat(floatVal_);
 			}
 			if ((_changed & (0x01L << 12)) != 0)
 			{
-			ctx.WriteTag(12, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag(12, Kdsync.WireType.Fixed64);
 			ctx.WriteDouble(doubleVal_);
 			}
 			if ((_changed & (0x01L << 13)) != 0)
 			{
-			ctx.WriteTag(13, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(13, Kdsync.WireType.Varint);
 			ctx.WriteBool(boolVal_);
 			}
 			if ((_changed & (0x01L << 14)) != 0)
 			{
-			ctx.WriteTag(14, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(14, Kdsync.WireType.LengthDelimited);
 			ctx.WriteString(stringVal_);
 			}
 			if ((_changed & (0x01L << 15)) != 0)
 			{
-			ctx.WriteTag(15, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(15, Kdsync.WireType.LengthDelimited);
 			ctx.WriteBytes(bytesVal_);
 			}
 			if ((_changed & (0x01L << 16)) != 0)
 			{
-			ctx.WriteTag(16, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(16, Kdsync.WireType.LengthDelimited);
 			ctx.WriteTimestamp(timestampVal_);
 			}
 			if ((_changed & (0x01L << 17)) != 0)
 			{
-			ctx.WriteTag(17, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(17, Kdsync.WireType.LengthDelimited);
 			ctx.WriteDuration(durationVal_);
 			}
 			if ((_changed & (0x01L << 18)) != 0)
 			{
-			ctx.WriteTag(18, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(18, Kdsync.WireType.LengthDelimited);
 			ctx.WriteEmpty(emptyVal_);
 			}
 			if ((_changed & (0x01L << 19)) != 0)
 			{
-			ctx.WriteTag(19, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag(19, Kdsync.WireType.Varint);
 			ctx.WriteEnum(Convert.ToInt32(enumVal_));
 			}
 			if ((_changed & (0x01L << 20)) != 0)
 			{
-			ctx.WriteTag(20, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(20, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessageChange(itemData_);
 			}
 		}
@@ -1426,43 +1426,43 @@ namespace Kds
 
 		public void WriteTo(ref Kdsync.WriteContext ctx)
 		{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(1, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int32List_.CalculateSize(_list_int32List__codec));
 			int32List_.WriteTo(ref ctx, _list_int32List__codec);
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint32List_.CalculateSize(_list_uint32List__codec));
 			uint32List_.WriteTo(ref ctx, _list_uint32List__codec);
-			ctx.WriteTag(3, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(3, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64List_.CalculateSize(_list_int64List__codec));
 			int64List_.WriteTo(ref ctx, _list_int64List__codec);
-			ctx.WriteTag(4, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(4, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint64List_.CalculateSize(_list_uint64List__codec));
 			uint64List_.WriteTo(ref ctx, _list_uint64List__codec);
-			ctx.WriteTag(5, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(5, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(floatList_.CalculateSize(_list_floatList__codec));
 			floatList_.WriteTo(ref ctx, _list_floatList__codec);
-			ctx.WriteTag(6, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(6, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(doubleList_.CalculateSize(_list_doubleList__codec));
 			doubleList_.WriteTo(ref ctx, _list_doubleList__codec);
-			ctx.WriteTag(7, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(7, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(boolList_.CalculateSize(_list_boolList__codec));
 			boolList_.WriteTo(ref ctx, _list_boolList__codec);
-			ctx.WriteTag(8, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(8, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(stringList_.CalculateSize(_list_stringList__codec));
 			stringList_.WriteTo(ref ctx, _list_stringList__codec);
-			ctx.WriteTag(9, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(9, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(timestampList_.CalculateSize(_list_timestampList__codec));
 			timestampList_.WriteTo(ref ctx, _list_timestampList__codec);
-			ctx.WriteTag(10, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(10, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(durationList_.CalculateSize(_list_durationList__codec));
 			durationList_.WriteTo(ref ctx, _list_durationList__codec);
-			ctx.WriteTag(11, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(11, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(emptyList_.CalculateSize(_list_emptyList__codec));
 			emptyList_.WriteTo(ref ctx, _list_emptyList__codec);
-			ctx.WriteTag(12, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(12, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(enumList_.CalculateSize(_list_enumList__codec));
 			enumList_.WriteTo(ref ctx, _list_enumList__codec);
-			ctx.WriteTag(13, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(13, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(itemList_.CalculateSize(_list_itemList__codec));
 			itemList_.WriteTo(ref ctx, _list_itemList__codec);
 		}
@@ -1476,79 +1476,79 @@ namespace Kds
 			}
 			if ((_changed & (0x01L << 1)) != 0)
 			{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(1, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int32List_.CalculateSize(_list_int32List__codec));
 			int32List_.WriteTo(ref ctx, _list_int32List__codec);
 			}
 			if ((_changed & (0x01L << 2)) != 0)
 			{
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint32List_.CalculateSize(_list_uint32List__codec));
 			uint32List_.WriteTo(ref ctx, _list_uint32List__codec);
 			}
 			if ((_changed & (0x01L << 3)) != 0)
 			{
-			ctx.WriteTag(3, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(3, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64List_.CalculateSize(_list_int64List__codec));
 			int64List_.WriteTo(ref ctx, _list_int64List__codec);
 			}
 			if ((_changed & (0x01L << 4)) != 0)
 			{
-			ctx.WriteTag(4, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(4, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint64List_.CalculateSize(_list_uint64List__codec));
 			uint64List_.WriteTo(ref ctx, _list_uint64List__codec);
 			}
 			if ((_changed & (0x01L << 5)) != 0)
 			{
-			ctx.WriteTag(5, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(5, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(floatList_.CalculateSize(_list_floatList__codec));
 			floatList_.WriteTo(ref ctx, _list_floatList__codec);
 			}
 			if ((_changed & (0x01L << 6)) != 0)
 			{
-			ctx.WriteTag(6, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(6, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(doubleList_.CalculateSize(_list_doubleList__codec));
 			doubleList_.WriteTo(ref ctx, _list_doubleList__codec);
 			}
 			if ((_changed & (0x01L << 7)) != 0)
 			{
-			ctx.WriteTag(7, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(7, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(boolList_.CalculateSize(_list_boolList__codec));
 			boolList_.WriteTo(ref ctx, _list_boolList__codec);
 			}
 			if ((_changed & (0x01L << 8)) != 0)
 			{
-			ctx.WriteTag(8, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(8, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(stringList_.CalculateSize(_list_stringList__codec));
 			stringList_.WriteTo(ref ctx, _list_stringList__codec);
 			}
 			if ((_changed & (0x01L << 9)) != 0)
 			{
-			ctx.WriteTag(9, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(9, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(timestampList_.CalculateSize(_list_timestampList__codec));
 			timestampList_.WriteTo(ref ctx, _list_timestampList__codec);
 			}
 			if ((_changed & (0x01L << 10)) != 0)
 			{
-			ctx.WriteTag(10, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(10, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(durationList_.CalculateSize(_list_durationList__codec));
 			durationList_.WriteTo(ref ctx, _list_durationList__codec);
 			}
 			if ((_changed & (0x01L << 11)) != 0)
 			{
-			ctx.WriteTag(11, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(11, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(emptyList_.CalculateSize(_list_emptyList__codec));
 			emptyList_.WriteTo(ref ctx, _list_emptyList__codec);
 			}
 			if ((_changed & (0x01L << 12)) != 0)
 			{
-			ctx.WriteTag(12, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(12, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(enumList_.CalculateSize(_list_enumList__codec));
 			enumList_.WriteTo(ref ctx, _list_enumList__codec);
 			}
 			if ((_changed & (0x01L << 13)) != 0)
 			{
-			ctx.WriteTag(13, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(13, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(itemList_.CalculateSize(_list_itemList__codec));
 			itemList_.WriteTo(ref ctx, _list_itemList__codec);
 			}
@@ -2047,43 +2047,43 @@ namespace Kds
 
 		public void WriteTo(ref Kdsync.WriteContext ctx)
 		{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(1, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int32Int32Map_.CalculateSize(_map_int32Int32Map__codec));
 			int32Int32Map_.WriteTo(ref ctx, _map_int32Int32Map__codec);
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64Int64Map_.CalculateSize(_map_int64Int64Map__codec));
 			int64Int64Map_.WriteTo(ref ctx, _map_int64Int64Map__codec);
-			ctx.WriteTag(4, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(4, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint64Uint64Map_.CalculateSize(_map_uint64Uint64Map__codec));
 			uint64Uint64Map_.WriteTo(ref ctx, _map_uint64Uint64Map__codec);
-			ctx.WriteTag(5, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(5, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(boolFloatMap_.CalculateSize(_map_boolFloatMap__codec));
 			boolFloatMap_.WriteTo(ref ctx, _map_boolFloatMap__codec);
-			ctx.WriteTag(6, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(6, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(stringDoubleMap_.CalculateSize(_map_stringDoubleMap__codec));
 			stringDoubleMap_.WriteTo(ref ctx, _map_stringDoubleMap__codec);
-			ctx.WriteTag(7, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(7, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int32BoolMap_.CalculateSize(_map_int32BoolMap__codec));
 			int32BoolMap_.WriteTo(ref ctx, _map_int32BoolMap__codec);
-			ctx.WriteTag(8, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(8, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64StringMap_.CalculateSize(_map_int64StringMap__codec));
 			int64StringMap_.WriteTo(ref ctx, _map_int64StringMap__codec);
-			ctx.WriteTag(9, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(9, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint32BytesMap_.CalculateSize(_map_uint32BytesMap__codec));
 			uint32BytesMap_.WriteTo(ref ctx, _map_uint32BytesMap__codec);
-			ctx.WriteTag(10, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(10, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint64TimestampMap_.CalculateSize(_map_uint64TimestampMap__codec));
 			uint64TimestampMap_.WriteTo(ref ctx, _map_uint64TimestampMap__codec);
-			ctx.WriteTag(11, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(11, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(boolDurationMap_.CalculateSize(_map_boolDurationMap__codec));
 			boolDurationMap_.WriteTo(ref ctx, _map_boolDurationMap__codec);
-			ctx.WriteTag(12, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(12, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(stringEmptyMap_.CalculateSize(_map_stringEmptyMap__codec));
 			stringEmptyMap_.WriteTo(ref ctx, _map_stringEmptyMap__codec);
-			ctx.WriteTag(13, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(13, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int32ItemTypeMap_.CalculateSize(_map_int32ItemTypeMap__codec));
 			int32ItemTypeMap_.WriteTo(ref ctx, _map_int32ItemTypeMap__codec);
-			ctx.WriteTag(14, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(14, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64ItemDataMap_.CalculateSize(_map_int64ItemDataMap__codec));
 			int64ItemDataMap_.WriteTo(ref ctx, _map_int64ItemDataMap__codec);
 		}
@@ -2097,79 +2097,79 @@ namespace Kds
 			}
 			if ((_changed & (0x01L << 1)) != 0)
 			{
-			ctx.WriteTag(1, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(1, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int32Int32Map_.CalculateChangeSize(_map_int32Int32Map__codec));
 			int32Int32Map_.WriteChangeTo(ref ctx, _map_int32Int32Map__codec);
 			}
 			if ((_changed & (0x01L << 2)) != 0)
 			{
-			ctx.WriteTag(2, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64Int64Map_.CalculateChangeSize(_map_int64Int64Map__codec));
 			int64Int64Map_.WriteChangeTo(ref ctx, _map_int64Int64Map__codec);
 			}
 			if ((_changed & (0x01L << 4)) != 0)
 			{
-			ctx.WriteTag(4, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(4, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint64Uint64Map_.CalculateChangeSize(_map_uint64Uint64Map__codec));
 			uint64Uint64Map_.WriteChangeTo(ref ctx, _map_uint64Uint64Map__codec);
 			}
 			if ((_changed & (0x01L << 5)) != 0)
 			{
-			ctx.WriteTag(5, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(5, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(boolFloatMap_.CalculateChangeSize(_map_boolFloatMap__codec));
 			boolFloatMap_.WriteChangeTo(ref ctx, _map_boolFloatMap__codec);
 			}
 			if ((_changed & (0x01L << 6)) != 0)
 			{
-			ctx.WriteTag(6, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(6, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(stringDoubleMap_.CalculateChangeSize(_map_stringDoubleMap__codec));
 			stringDoubleMap_.WriteChangeTo(ref ctx, _map_stringDoubleMap__codec);
 			}
 			if ((_changed & (0x01L << 7)) != 0)
 			{
-			ctx.WriteTag(7, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(7, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int32BoolMap_.CalculateChangeSize(_map_int32BoolMap__codec));
 			int32BoolMap_.WriteChangeTo(ref ctx, _map_int32BoolMap__codec);
 			}
 			if ((_changed & (0x01L << 8)) != 0)
 			{
-			ctx.WriteTag(8, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(8, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64StringMap_.CalculateChangeSize(_map_int64StringMap__codec));
 			int64StringMap_.WriteChangeTo(ref ctx, _map_int64StringMap__codec);
 			}
 			if ((_changed & (0x01L << 9)) != 0)
 			{
-			ctx.WriteTag(9, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(9, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint32BytesMap_.CalculateChangeSize(_map_uint32BytesMap__codec));
 			uint32BytesMap_.WriteChangeTo(ref ctx, _map_uint32BytesMap__codec);
 			}
 			if ((_changed & (0x01L << 10)) != 0)
 			{
-			ctx.WriteTag(10, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(10, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint64TimestampMap_.CalculateChangeSize(_map_uint64TimestampMap__codec));
 			uint64TimestampMap_.WriteChangeTo(ref ctx, _map_uint64TimestampMap__codec);
 			}
 			if ((_changed & (0x01L << 11)) != 0)
 			{
-			ctx.WriteTag(11, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(11, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(boolDurationMap_.CalculateChangeSize(_map_boolDurationMap__codec));
 			boolDurationMap_.WriteChangeTo(ref ctx, _map_boolDurationMap__codec);
 			}
 			if ((_changed & (0x01L << 12)) != 0)
 			{
-			ctx.WriteTag(12, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(12, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(stringEmptyMap_.CalculateChangeSize(_map_stringEmptyMap__codec));
 			stringEmptyMap_.WriteChangeTo(ref ctx, _map_stringEmptyMap__codec);
 			}
 			if ((_changed & (0x01L << 13)) != 0)
 			{
-			ctx.WriteTag(13, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(13, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int32ItemTypeMap_.CalculateChangeSize(_map_int32ItemTypeMap__codec));
 			int32ItemTypeMap_.WriteChangeTo(ref ctx, _map_int32ItemTypeMap__codec);
 			}
 			if ((_changed & (0x01L << 14)) != 0)
 			{
-			ctx.WriteTag(14, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag(14, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64ItemDataMap_.CalculateChangeSize(_map_int64ItemDataMap__codec));
 			int64ItemDataMap_.WriteChangeTo(ref ctx, _map_int64ItemDataMap__codec);
 			}

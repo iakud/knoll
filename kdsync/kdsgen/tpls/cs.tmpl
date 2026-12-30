@@ -359,72 +359,72 @@
 		{
 {{- range .Fields}}
 {{- if .Repeated}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength({{template "FieldName" .}}.CalculateSize(_list_{{template "FieldName" .}}_codec));
 			{{template "FieldName" .}}.WriteTo(ref ctx, _list_{{template "FieldName" .}}_codec);
 {{- else if .Map}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength({{template "FieldName" .}}.CalculateSize(_map_{{template "FieldName" .}}_codec));
 			{{template "FieldName" .}}.WriteTo(ref ctx, _map_{{template "FieldName" .}}_codec);
 {{- else if eq .TypeKind "component"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessage({{template "FieldName" .}});
 {{- else if eq .TypeKind "enum"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteEnum(Convert.ToInt32({{template "FieldName" .}}));
 {{- else if eq .Type "bool"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteBool({{template "FieldName" .}});
 {{- else if eq .Type "int32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteInt32({{template "FieldName" .}});
 {{- else if eq .Type "sint32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteSInt32({{template "FieldName" .}});
 {{- else if eq .Type "uint32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteUInt32({{template "FieldName" .}});
 {{- else if eq .Type "int64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteInt64({{template "FieldName" .}});
 {{- else if eq .Type "sint64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteSInt64({{template "FieldName" .}});
 {{- else if eq .Type "uint64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteUInt64({{template "FieldName" .}});
 {{- else if eq .Type "fixed32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
 			ctx.WriteFixed32({{template "FieldName" .}});
 {{- else if eq .Type "sfixed32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
 			ctx.WriteSFixed32({{template "FieldName" .}});
 {{- else if eq .Type "fixed64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
 			ctx.WriteFixed64({{template "FieldName" .}});
 {{- else if eq .Type "sfixed64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
 			ctx.WriteSFixed64({{template "FieldName" .}});
 {{- else if eq .Type "float"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
 			ctx.WriteFloat({{template "FieldName" .}});
 {{- else if eq .Type "double"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
 			ctx.WriteDouble({{template "FieldName" .}});
 {{- else if eq .Type "string"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteString({{template "FieldName" .}});
 {{- else if eq .Type "bytes"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteBytes({{template "FieldName" .}});
 {{- else if eq .Type "timestamp"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteTimestamp({{template "FieldName" .}});
 {{- else if eq .Type "duration"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteDuration({{template "FieldName" .}});
 {{- else if eq .Type "empty"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteEmpty({{template "FieldName" .}});
 {{- end}}
 {{- end}}
@@ -441,72 +441,72 @@
 			if ((_changed & (0x01L << {{.Number}})) != 0)
 			{
 {{- if .Repeated}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength({{template "FieldName" .}}.CalculateSize(_list_{{template "FieldName" .}}_codec));
 			{{template "FieldName" .}}.WriteTo(ref ctx, _list_{{template "FieldName" .}}_codec);
 {{- else if .Map}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength({{template "FieldName" .}}.CalculateChangeSize(_map_{{template "FieldName" .}}_codec));
 			{{template "FieldName" .}}.WriteChangeTo(ref ctx, _map_{{template "FieldName" .}}_codec);
 {{- else if eq .TypeKind "component"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteMessageChange({{template "FieldName" .}});
 {{- else if eq .TypeKind "enum"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteEnum(Convert.ToInt32({{template "FieldName" .}}));
 {{- else if eq .Type "bool"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteBool({{template "FieldName" .}});
 {{- else if eq .Type "int32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteInt32({{template "FieldName" .}});
 {{- else if eq .Type "sint32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteSInt32({{template "FieldName" .}});
 {{- else if eq .Type "uint32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteUInt32({{template "FieldName" .}});
 {{- else if eq .Type "int64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteInt64({{template "FieldName" .}});
 {{- else if eq .Type "sint64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteSInt64({{template "FieldName" .}});
 {{- else if eq .Type "uint64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Varint);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Varint);
 			ctx.WriteUInt64({{template "FieldName" .}});
 {{- else if eq .Type "fixed32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
 			ctx.WriteFixed32({{template "FieldName" .}});
 {{- else if eq .Type "sfixed32"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
 			ctx.WriteSFixed32({{template "FieldName" .}});
 {{- else if eq .Type "fixed64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
 			ctx.WriteFixed64({{template "FieldName" .}});
 {{- else if eq .Type "sfixed64"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
 			ctx.WriteSFixed64({{template "FieldName" .}});
 {{- else if eq .Type "float"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed32);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed32);
 			ctx.WriteFloat({{template "FieldName" .}});
 {{- else if eq .Type "double"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.Fixed64);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.Fixed64);
 			ctx.WriteDouble({{template "FieldName" .}});
 {{- else if eq .Type "string"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteString({{template "FieldName" .}});
 {{- else if eq .Type "bytes"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteBytes({{template "FieldName" .}});
 {{- else if eq .Type "timestamp"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteTimestamp({{template "FieldName" .}});
 {{- else if eq .Type "duration"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteDuration({{template "FieldName" .}});
 {{- else if eq .Type "empty"}}
-			ctx.WriteTag({{.Number}}, Kdsync.WireFormat.WireType.LengthDelimited);
+			ctx.WriteTag({{.Number}}, Kdsync.WireType.LengthDelimited);
 			ctx.WriteEmpty({{template "FieldName" .}});
 {{- end}}
 			}

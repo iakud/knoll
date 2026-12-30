@@ -82,7 +82,7 @@ namespace Kdsync
 
         public void WriteLength(int length) => WritingPrimitives.WriteLength(ref buffer, ref state, length);
 
-        public void WriteTag(int fieldNumber, WireFormat.WireType type) => WritingPrimitives.WriteTag(ref buffer, ref state, fieldNumber, type);
+        public void WriteTag(int fieldNumber, WireType type) => WritingPrimitives.WriteTag(ref buffer, ref state, fieldNumber, type);
 
         public void WriteTag(uint tag) => WritingPrimitives.WriteTag(ref buffer, ref state, tag);
 

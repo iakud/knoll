@@ -1,17 +1,17 @@
 namespace Kdsync
 {
+    public enum WireType : uint
+    {
+        Varint,
+        Fixed64,
+        LengthDelimited,
+        StartGroup,
+        EndGroup,
+        Fixed32
+    }
+
     public static class WireFormat
     {
-        public enum WireType : uint
-        {
-            Varint,
-            Fixed64,
-            LengthDelimited,
-            StartGroup,
-            EndGroup,
-            Fixed32
-        }
-
         private const int TagTypeBits = 3;
 
         private const uint TagTypeMask = 7u;

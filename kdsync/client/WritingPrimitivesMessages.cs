@@ -33,9 +33,9 @@ namespace Kdsync
         public static void WriteTimestamp(ref WriteContext ctx, Timestamp value)
         {
             ctx.WriteLength(WriteComputeSize.ComputeTimestampContentSize(value));
-            ctx.WriteTag(Timestamp.SecondsFieldNumber, WireFormat.WireType.Varint);
+            ctx.WriteTag(Timestamp.SecondsFieldNumber, WireType.Varint);
             ctx.WriteInt64(value.Seconds);
-            ctx.WriteTag(Timestamp.NanosFieldNumber, WireFormat.WireType.Varint);
+            ctx.WriteTag(Timestamp.NanosFieldNumber, WireType.Varint);
             ctx.WriteInt32(value.Nanos);
         }
 
@@ -43,9 +43,9 @@ namespace Kdsync
         public static void WriteDuration(ref WriteContext ctx, Duration value)
         {
             ctx.WriteLength(WriteComputeSize.ComputeDurationContentSize(value));
-            ctx.WriteTag(Duration.SecondsFieldNumber, WireFormat.WireType.Varint);
+            ctx.WriteTag(Duration.SecondsFieldNumber, WireType.Varint);
             ctx.WriteInt64(value.Seconds);
-            ctx.WriteTag(Duration.NanosFieldNumber, WireFormat.WireType.Varint);
+            ctx.WriteTag(Duration.NanosFieldNumber, WireType.Varint);
             ctx.WriteInt32(value.Nanos);
         }
 

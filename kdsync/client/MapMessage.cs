@@ -493,12 +493,12 @@ namespace Kdsync
             FieldCodec<TKey> keyCodec = codec.KeyCodec;
             FieldCodec<TValue> valueCodec = codec.ValueCodec;
 
-            ctx.WriteTag(ClearFieldNumber, WireFormat.WireType.Varint);
+            ctx.WriteTag(ClearFieldNumber, WireType.Varint);
             ctx.WriteBool(true);
 
             foreach (KeyValuePair<TKey, TValue> kvp in GetSortedListCopy(list))
             {
-                ctx.WriteTag(EntriesFieldNumber, WireFormat.WireType.LengthDelimited);
+                ctx.WriteTag(EntriesFieldNumber, WireType.LengthDelimited);
                 ctx.WriteLength(CalculateEntrySize(kvp, keyCodec, valueCodec));
                 ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
                 keyCodec.ValueWriter(ref ctx, kvp.Key);
@@ -535,7 +535,7 @@ namespace Kdsync
 
             if (_clear)
             {
-                ctx.WriteTag(ClearFieldNumber, WireFormat.WireType.Varint);
+                ctx.WriteTag(ClearFieldNumber, WireType.Varint);
                 ctx.WriteBool(true);
             }
 
@@ -546,7 +546,7 @@ namespace Kdsync
                 {
                     deleteSize += keyCodec.ValueSizeCalculator(key);
                 }
-                ctx.WriteTag(DeletesFieldNumber, WireFormat.WireType.LengthDelimited);
+                ctx.WriteTag(DeletesFieldNumber, WireType.LengthDelimited);
                 ctx.WriteLength(deleteSize);
                 foreach (TKey key in GetSortedKeysCopy(_deletes))
                 {
@@ -556,7 +556,7 @@ namespace Kdsync
 
             foreach (KeyValuePair<TKey, TValue> kvp in list.Where(kvp => _updates.Contains(kvp.Key)))
             {
-                ctx.WriteTag(EntriesFieldNumber, WireFormat.WireType.LengthDelimited);
+                ctx.WriteTag(EntriesFieldNumber, WireType.LengthDelimited);
                 ctx.WriteLength(CalculateChangeEntrySize(kvp, keyCodec, valueCodec));
                 ctx.WriteTag(KeyFieldNumber, keyCodec.WireType);
                 keyCodec.ValueWriter(ref ctx, kvp.Key);

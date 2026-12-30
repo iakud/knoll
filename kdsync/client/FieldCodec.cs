@@ -25,7 +25,7 @@ namespace Kdsync
 
         internal JsonValueWriter JsonWriter { get; }
 
-        internal WireFormat.WireType WireType { get; }
+        internal WireType WireType { get; }
 
         internal T DefaultValue { get; }
 
@@ -41,7 +41,7 @@ namespace Kdsync
             }
         }
 
-        internal FieldCodec(ValueReader<T> reader, ValueWriter<T> writer, Func<T, int> sizeCalculator, JsonValueWriter jsonWriter, WireFormat.WireType wireType, T defaultValue)
+        internal FieldCodec(ValueReader<T> reader, ValueWriter<T> writer, Func<T, int> sizeCalculator, JsonValueWriter jsonWriter, WireType wireType, T defaultValue)
             : this(reader, writer, delegate (ref ParseContext ctx, ref T v)
             {
                 v = reader(ref ctx);
@@ -49,12 +49,12 @@ namespace Kdsync
         {
         }
 
-        internal FieldCodec(ValueReader<T> reader, ValueWriter<T> writer, InputMerger inputMerger, Func<T, int> sizeCalculator, JsonValueWriter jsonWriter, WireFormat.WireType wireType)
+        internal FieldCodec(ValueReader<T> reader, ValueWriter<T> writer, InputMerger inputMerger, Func<T, int> sizeCalculator, JsonValueWriter jsonWriter, WireType wireType)
             : this(reader, writer, inputMerger, sizeCalculator, jsonWriter, wireType, DefaultDefault)
         {
         }
 
-        internal FieldCodec(ValueReader<T> reader, ValueWriter<T> writer, InputMerger inputMerger, Func<T, int> sizeCalculator, JsonValueWriter jsonWriter, WireFormat.WireType wireType, T defaultValue)
+        internal FieldCodec(ValueReader<T> reader, ValueWriter<T> writer, InputMerger inputMerger, Func<T, int> sizeCalculator, JsonValueWriter jsonWriter, WireType wireType, T defaultValue)
         {
             ValueReader = reader;
             ValueWriter = writer;
@@ -81,7 +81,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, bool value)
             {
                 ctx.WriteBool(value);
-            }, WriteComputeSize.ComputeBoolSize, JsonWriter.WriteName, WireFormat.WireType.Varint, false);
+            }, WriteComputeSize.ComputeBoolSize, JsonWriter.WriteName, WireType.Varint, false);
         }
 
         public static FieldCodec<int> ForIntKey()
@@ -92,7 +92,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, int value)
             {
                 ctx.WriteInt32(value);
-            }, WriteComputeSize.ComputeInt32Size, JsonWriter.WriteName, WireFormat.WireType.Varint, 0);
+            }, WriteComputeSize.ComputeInt32Size, JsonWriter.WriteName, WireType.Varint, 0);
         }
 
         public static FieldCodec<uint> ForUIntKey()
@@ -103,7 +103,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, uint value)
             {
                 ctx.WriteUInt32(value);
-            }, WriteComputeSize.ComputeUInt32Size, JsonWriter.WriteName, WireFormat.WireType.Varint, 0u);
+            }, WriteComputeSize.ComputeUInt32Size, JsonWriter.WriteName, WireType.Varint, 0u);
         }
 
         public static FieldCodec<long> ForLongKey()
@@ -114,7 +114,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, long value)
             {
                 ctx.WriteInt64(value);
-            }, WriteComputeSize.ComputeInt64Size, JsonWriter.WriteName, WireFormat.WireType.Varint, 0L);
+            }, WriteComputeSize.ComputeInt64Size, JsonWriter.WriteName, WireType.Varint, 0L);
         }
 
         public static FieldCodec<ulong> ForULongKey()
@@ -125,7 +125,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, ulong value)
             {
                 ctx.WriteUInt64(value);
-            }, WriteComputeSize.ComputeUInt64Size, JsonWriter.WriteName, WireFormat.WireType.Varint, 0uL);
+            }, WriteComputeSize.ComputeUInt64Size, JsonWriter.WriteName, WireType.Varint, 0uL);
         }
 
         public static FieldCodec<string> ForStringKey()
@@ -136,7 +136,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, string value)
             {
                 ctx.WriteString(value);
-            }, WriteComputeSize.ComputeStringSize, JsonWriter.WriteName, WireFormat.WireType.LengthDelimited, "");
+            }, WriteComputeSize.ComputeStringSize, JsonWriter.WriteName, WireType.LengthDelimited, "");
         }
 
         // Value Codec
@@ -149,7 +149,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, bool value)
             {
                 ctx.WriteBool(value);
-            }, WriteComputeSize.ComputeBoolSize, JsonWriter.WriteBoolValue, WireFormat.WireType.Varint, false);
+            }, WriteComputeSize.ComputeBoolSize, JsonWriter.WriteBoolValue, WireType.Varint, false);
         }
 
         public static FieldCodec<int> ForIntValue()
@@ -160,7 +160,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, int value)
             {
                 ctx.WriteInt32(value);
-            }, WriteComputeSize.ComputeInt32Size, JsonWriter.WriteIntValue, WireFormat.WireType.Varint, 0);
+            }, WriteComputeSize.ComputeInt32Size, JsonWriter.WriteIntValue, WireType.Varint, 0);
         }
 
         public static FieldCodec<uint> ForUIntValue()
@@ -171,7 +171,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, uint value)
             {
                 ctx.WriteUInt32(value);
-            }, WriteComputeSize.ComputeUInt32Size, JsonWriter.WriteUIntValue, WireFormat.WireType.Varint, 0u);
+            }, WriteComputeSize.ComputeUInt32Size, JsonWriter.WriteUIntValue, WireType.Varint, 0u);
         }
 
         public static FieldCodec<long> ForLongValue()
@@ -182,7 +182,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, long value)
             {
                 ctx.WriteInt64(value);
-            }, WriteComputeSize.ComputeInt64Size, JsonWriter.WriteLongValue, WireFormat.WireType.Varint, 0L);
+            }, WriteComputeSize.ComputeInt64Size, JsonWriter.WriteLongValue, WireType.Varint, 0L);
         }
 
         public static FieldCodec<ulong> ForULongValue()
@@ -193,7 +193,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, ulong value)
             {
                 ctx.WriteUInt64(value);
-            }, WriteComputeSize.ComputeUInt64Size, JsonWriter.WriteULongValue, WireFormat.WireType.Varint, 0uL);
+            }, WriteComputeSize.ComputeUInt64Size, JsonWriter.WriteULongValue, WireType.Varint, 0uL);
         }
 
         public static FieldCodec<float> ForFloatValue()
@@ -204,7 +204,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, float value)
             {
                 ctx.WriteFloat(value);
-            }, WriteComputeSize.ComputeFloatSize, JsonWriter.WriteFloatValue, WireFormat.WireType.Fixed32, 0f);
+            }, WriteComputeSize.ComputeFloatSize, JsonWriter.WriteFloatValue, WireType.Fixed32, 0f);
         }
 
         public static FieldCodec<double> ForDoubleValue()
@@ -215,7 +215,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, double value)
             {
                 ctx.WriteDouble(value);
-            }, WriteComputeSize.ComputeDoubleSize, JsonWriter.WriteDoubleValue, WireFormat.WireType.Fixed64, 0.0);
+            }, WriteComputeSize.ComputeDoubleSize, JsonWriter.WriteDoubleValue, WireType.Fixed64, 0.0);
         }
 
         public static FieldCodec<byte[]> ForBytesValue()
@@ -226,7 +226,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, byte[] value)
             {
                 ctx.WriteBytes(value);
-            }, WriteComputeSize.ComputeBytesSize, JsonWriter.WriteBytesValue, WireFormat.WireType.LengthDelimited, Array.Empty<byte>());
+            }, WriteComputeSize.ComputeBytesSize, JsonWriter.WriteBytesValue, WireType.LengthDelimited, Array.Empty<byte>());
         }
 
         public static FieldCodec<string> ForStringValue()
@@ -237,7 +237,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, string value)
             {
                 ctx.WriteString(value);
-            }, WriteComputeSize.ComputeStringSize, JsonWriter.WriteStringValue, WireFormat.WireType.LengthDelimited, "");
+            }, WriteComputeSize.ComputeStringSize, JsonWriter.WriteStringValue, WireType.LengthDelimited, "");
         }
 
         public static FieldCodec<Timestamp> ForTimestampValue()
@@ -248,7 +248,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, Timestamp value)
             {
                 ctx.WriteTimestamp(value);
-            }, WriteComputeSize.ComputeTimestampSize, JsonWriter.WriteTimestampValue, WireFormat.WireType.LengthDelimited, default);
+            }, WriteComputeSize.ComputeTimestampSize, JsonWriter.WriteTimestampValue, WireType.LengthDelimited, default);
         }
 
         public static FieldCodec<Duration> ForDurationValue()
@@ -259,7 +259,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, Duration value)
             {
                 ctx.WriteDuration(value);
-            }, WriteComputeSize.ComputeDurationSize, JsonWriter.WriteDurationValue, WireFormat.WireType.LengthDelimited, default);
+            }, WriteComputeSize.ComputeDurationSize, JsonWriter.WriteDurationValue, WireType.LengthDelimited, default);
         }
 
         public static FieldCodec<Empty> ForEmptyValue()
@@ -270,7 +270,7 @@ namespace Kdsync
             }, delegate (ref WriteContext ctx, Empty value)
             {
                 ctx.WriteEmpty(value);
-            }, WriteComputeSize.ComputeEmptySize, JsonWriter.WriteEmptyValue, WireFormat.WireType.LengthDelimited, default);
+            }, WriteComputeSize.ComputeEmptySize, JsonWriter.WriteEmptyValue, WireType.LengthDelimited, default);
         }
 
         public static FieldCodec<T> ForEnum<T>() where T : Enum
@@ -284,7 +284,7 @@ namespace Kdsync
             }, delegate (T value)
             {
                 return WriteComputeSize.ComputeEnumSize(Convert.ToInt32(value));
-            }, JsonWriter.WriteEnumValue, WireFormat.WireType.Varint, default);
+            }, JsonWriter.WriteEnumValue, WireType.Varint, default);
         }
 
         public static FieldCodec<T> ForMessage<T>() where T : class, IMessage, new()
@@ -310,7 +310,7 @@ namespace Kdsync
             }, delegate (T value)
             {
                 return WriteComputeSize.ComputeMessageSize(value);
-            }, JsonWriter.WriteValue, WireFormat.WireType.LengthDelimited);
+            }, JsonWriter.WriteValue, WireType.LengthDelimited);
         }
     }
 }
