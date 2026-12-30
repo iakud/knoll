@@ -396,11 +396,6 @@ namespace Kds
 
 	public class AllType : Kdsync.IMessage
 	{
-		internal static readonly Kdsync.MessageType<AllType> _messageType = new Kdsync.MessageType<AllType>(
-			(value, parent) => value.SetChangedParent(parent),
-			value => value.CheckChangedParent(),
-			value => value.ClearChangedParent());
-
 		public AllType()
 		{
 			_changed = 0x01L;
@@ -460,6 +455,19 @@ namespace Kds
 					return;
 				uint64Val_ = value;
 				UpdateChanged(0x01L << 4, Kdsync.ChangedType.SyncAndPersist);
+			}
+		}
+
+		private int sint32Val_;
+		public int Sint32Val
+		{
+			get => sint32Val_;
+			set
+			{
+				if (sint32Val_ == value)
+					return;
+				sint32Val_ = value;
+				UpdateChanged(0x01L << 5, Kdsync.ChangedType.Persist);
 			}
 		}
 
@@ -678,6 +686,7 @@ namespace Kds
 			public bool Int64Val => (_changed & (0x01L << 2)) != 0;
 			public bool Uint32Val => (_changed & (0x01L << 3)) != 0;
 			public bool Uint64Val => (_changed & (0x01L << 4)) != 0;
+			public bool Sint32Val => (_changed & (0x01L << 5)) != 0;
 			public bool Sint64Val => (_changed & (0x01L << 6)) != 0;
 			public bool Fixed32Val => (_changed & (0x01L << 7)) != 0;
 			public bool Fixed64Val => (_changed & (0x01L << 8)) != 0;
@@ -739,6 +748,9 @@ namespace Kds
 					case 4:
 						uint64Val_ = ctx.ReadUInt64();
 						break;
+					case 5:
+						sint32Val_ = ctx.ReadSInt32();
+						break;
 					case 6:
 						sint64Val_ = ctx.ReadSInt64();
 						break;
@@ -798,6 +810,7 @@ namespace Kds
 			writer.WriteLong("Int64Val", int64Val_);
 			writer.WriteUInt("Uint32Val", uint32Val_);
 			writer.WriteULong("Uint64Val", uint64Val_);
+			writer.WriteInt("Sint32Val", sint32Val_);
 			writer.WriteLong("Sint64Val", sint64Val_);
 			writer.WriteUInt("Fixed32Val", fixed32Val_);
 			writer.WriteULong("Fixed64Val", fixed64Val_);
@@ -826,6 +839,8 @@ namespace Kds
 			ctx.WriteUInt32(uint32Val_);
 			ctx.WriteTag(4, Kdsync.WireType.Varint);
 			ctx.WriteUInt64(uint64Val_);
+			ctx.WriteTag(5, Kdsync.WireType.Varint);
+			ctx.WriteSInt32(sint32Val_);
 			ctx.WriteTag(6, Kdsync.WireType.Varint);
 			ctx.WriteSInt64(sint64Val_);
 			ctx.WriteTag(7, Kdsync.WireType.Fixed32);
@@ -884,6 +899,11 @@ namespace Kds
 			{
 			ctx.WriteTag(4, Kdsync.WireType.Varint);
 			ctx.WriteUInt64(uint64Val_);
+			}
+			if ((_changed & (0x01L << 5)) != 0)
+			{
+			ctx.WriteTag(5, Kdsync.WireType.Varint);
+			ctx.WriteSInt32(sint32Val_);
 			}
 			if ((_changed & (0x01L << 6)) != 0)
 			{
@@ -989,6 +1009,11 @@ namespace Kds
 			ctx.WriteTag(4, Kdsync.WireType.Varint);
 			ctx.WriteUInt64(uint64Val_);
 			}
+			if ((_persistChanged & (0x01L << 5)) != 0)
+			{
+			ctx.WriteTag(5, Kdsync.WireType.Varint);
+			ctx.WriteSInt32(sint32Val_);
+			}
 			if ((_persistChanged & (0x01L << 6)) != 0)
 			{
 			ctx.WriteTag(6, Kdsync.WireType.Varint);
@@ -1077,6 +1102,8 @@ namespace Kds
 			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + uint32Val_Size;
 			int uint64Val_Size = Kdsync.WriteComputeSize.ComputeUInt64Size(uint64Val_);
 			size += Kdsync.WriteComputeSize.ComputeTagSize(4) + uint64Val_Size;
+			int sint32Val_Size = Kdsync.WriteComputeSize.ComputeSInt32Size(sint32Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(5) + sint32Val_Size;
 			int sint64Val_Size = Kdsync.WriteComputeSize.ComputeSInt64Size(sint64Val_);
 			size += Kdsync.WriteComputeSize.ComputeTagSize(6) + sint64Val_Size;
 			int fixed32Val_Size = Kdsync.WriteComputeSize.ComputeFixed32Size(fixed32Val_);
@@ -1136,6 +1163,11 @@ namespace Kds
 			{
 			int uint64Val_Size = Kdsync.WriteComputeSize.ComputeUInt64Size(uint64Val_);
 			size += Kdsync.WriteComputeSize.ComputeTagSize(4) + uint64Val_Size;
+			}
+			if ((_changed & (0x01L << 5)) != 0)
+			{
+			int sint32Val_Size = Kdsync.WriteComputeSize.ComputeSInt32Size(sint32Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(5) + sint32Val_Size;
 			}
 			if ((_changed & (0x01L << 6)) != 0)
 			{
@@ -1241,6 +1273,11 @@ namespace Kds
 			{
 			int uint64Val_Size = Kdsync.WriteComputeSize.ComputeUInt64Size(uint64Val_);
 			size += Kdsync.WriteComputeSize.ComputeTagSize(4) + uint64Val_Size;
+			}
+			if ((_persistChanged & (0x01L << 5)) != 0)
+			{
+			int sint32Val_Size = Kdsync.WriteComputeSize.ComputeSInt32Size(sint32Val_);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(5) + sint32Val_Size;
 			}
 			if ((_persistChanged & (0x01L << 6)) != 0)
 			{
@@ -1430,13 +1467,16 @@ namespace Kds
 		}
 	}
 
-	public class AllList : Kdsync.IMessage
+	internal static class message_AllType_type
 	{
-		internal static readonly Kdsync.MessageType<AllList> _messageType = new Kdsync.MessageType<AllList>(
+		internal static readonly Kdsync.MessageType<AllType> messageType = new Kdsync.MessageType<AllType>(
 			(value, parent) => value.SetChangedParent(parent),
 			value => value.CheckChangedParent(),
 			value => value.ClearChangedParent());
+	}
 
+	public class AllList : Kdsync.IMessage
+	{
 		public AllList()
 		{
 			_changed = 0x01L;
@@ -1466,7 +1506,7 @@ namespace Kds
 			enumList_ = new Kdsync.Repeated<ItemType>();
 			enumList_.Init(type => UpdateChanged(0x01L << 12, type & Kdsync.ChangedType.SyncAndPersist));
 			itemList_ = new Kdsync.RepeatedMessage<ItemData>();
-			itemList_.Init(type => UpdateChanged(0x01L << 13, type & Kdsync.ChangedType.SyncAndPersist), ItemData._messageType);
+			itemList_.Init(type => UpdateChanged(0x01L << 13, type & Kdsync.ChangedType.SyncAndPersist), message_ItemData_type.messageType);
 		}
 
 		private static readonly Kdsync.FieldCodec<int> _list_int32List__codec = Kdsync.FieldCodec.ForIntValue();
@@ -2221,13 +2261,16 @@ namespace Kds
 		}
 	}
 
-	public class AllMap : Kdsync.IMessage
+	internal static class message_AllList_type
 	{
-		internal static readonly Kdsync.MessageType<AllMap> _messageType = new Kdsync.MessageType<AllMap>(
+		internal static readonly Kdsync.MessageType<AllList> messageType = new Kdsync.MessageType<AllList>(
 			(value, parent) => value.SetChangedParent(parent),
 			value => value.CheckChangedParent(),
 			value => value.ClearChangedParent());
+	}
 
+	public class AllMap : Kdsync.IMessage
+	{
 		public AllMap()
 		{
 			_changed = 0x01L;
@@ -2236,6 +2279,8 @@ namespace Kds
 			int32Int32Map_.Init(type => UpdateChanged(0x01L << 1, type & Kdsync.ChangedType.SyncAndPersist));
 			int64Int64Map_ = new Kdsync.Map<long, long>();
 			int64Int64Map_.Init(type => UpdateChanged(0x01L << 2, type & Kdsync.ChangedType.SyncAndPersist));
+			uint32Uint32Map_ = new Kdsync.Map<uint, uint>();
+			uint32Uint32Map_.Init(type => UpdateChanged(0x01L << 3, type & Kdsync.ChangedType.None));
 			uint64Uint64Map_ = new Kdsync.Map<ulong, ulong>();
 			uint64Uint64Map_.Init(type => UpdateChanged(0x01L << 4, type & Kdsync.ChangedType.SyncAndPersist));
 			boolFloatMap_ = new Kdsync.Map<bool, float>();
@@ -2257,7 +2302,7 @@ namespace Kds
 			int32ItemTypeMap_ = new Kdsync.Map<int, ItemType>();
 			int32ItemTypeMap_.Init(type => UpdateChanged(0x01L << 13, type & Kdsync.ChangedType.SyncAndPersist));
 			int64ItemDataMap_ = new Kdsync.MapMessage<long, ItemData>();
-			int64ItemDataMap_.Init(type => UpdateChanged(0x01L << 14, type & Kdsync.ChangedType.SyncAndPersist), ItemData._messageType);
+			int64ItemDataMap_.Init(type => UpdateChanged(0x01L << 14, type & Kdsync.ChangedType.SyncAndPersist), message_ItemData_type.messageType);
 		}
 
 		private static readonly Kdsync.Map<int, int>.Codec _map_int32Int32Map__codec = new Kdsync.Map<int, int>.Codec(Kdsync.FieldCodec.ForIntKey(), Kdsync.FieldCodec.ForIntValue());
@@ -2267,6 +2312,10 @@ namespace Kds
 		private static readonly Kdsync.Map<long, long>.Codec _map_int64Int64Map__codec = new Kdsync.Map<long, long>.Codec(Kdsync.FieldCodec.ForLongKey(), Kdsync.FieldCodec.ForLongValue());
 		private Kdsync.Map<long, long> int64Int64Map_;
 		public Kdsync.Map<long, long> Int64Int64Map => int64Int64Map_;
+
+		private static readonly Kdsync.Map<uint, uint>.Codec _map_uint32Uint32Map__codec = new Kdsync.Map<uint, uint>.Codec(Kdsync.FieldCodec.ForUIntKey(), Kdsync.FieldCodec.ForUIntValue());
+		private Kdsync.Map<uint, uint> uint32Uint32Map_;
+		public Kdsync.Map<uint, uint> Uint32Uint32Map => uint32Uint32Map_;
 
 		private static readonly Kdsync.Map<ulong, ulong>.Codec _map_uint64Uint64Map__codec = new Kdsync.Map<ulong, ulong>.Codec(Kdsync.FieldCodec.ForULongKey(), Kdsync.FieldCodec.ForULongValue());
 		private Kdsync.Map<ulong, ulong> uint64Uint64Map_;
@@ -2323,6 +2372,7 @@ namespace Kds
 			private long _changed;
 			public bool Int32Int32Map => (_changed & (0x01L << 1)) != 0;
 			public bool Int64Int64Map => (_changed & (0x01L << 2)) != 0;
+			public bool Uint32Uint32Map => (_changed & (0x01L << 3)) != 0;
 			public bool Uint64Uint64Map => (_changed & (0x01L << 4)) != 0;
 			public bool BoolFloatMap => (_changed & (0x01L << 5)) != 0;
 			public bool StringDoubleMap => (_changed & (0x01L << 6)) != 0;
@@ -2359,6 +2409,8 @@ namespace Kds
 				int32Int32Map_.RaiseChanged();
 			if ((_changed & (0x01L << 2)) != 0)
 				int64Int64Map_.RaiseChanged();
+			if ((_changed & (0x01L << 3)) != 0)
+				uint32Uint32Map_.RaiseChanged();
 			if ((_changed & (0x01L << 4)) != 0)
 				uint64Uint64Map_.RaiseChanged();
 			if ((_changed & (0x01L << 5)) != 0)
@@ -2397,6 +2449,9 @@ namespace Kds
 						break;
 					case 2:
 						int64Int64Map_.MergeFrom(ref ctx, _map_int64Int64Map__codec);
+						break;
+					case 3:
+						uint32Uint32Map_.MergeFrom(ref ctx, _map_uint32Uint32Map__codec);
 						break;
 					case 4:
 						uint64Uint64Map_.MergeFrom(ref ctx, _map_uint64Uint64Map__codec);
@@ -2443,6 +2498,7 @@ namespace Kds
 			writer.WriteStartObject();
 			writer.WriteMap("Int32Int32Map", int32Int32Map_);
 			writer.WriteMap("Int64Int64Map", int64Int64Map_);
+			writer.WriteMap("Uint32Uint32Map", uint32Uint32Map_);
 			writer.WriteMap("Uint64Uint64Map", uint64Uint64Map_);
 			writer.WriteMap("BoolFloatMap", boolFloatMap_);
 			writer.WriteMap("StringDoubleMap", stringDoubleMap_);
@@ -2465,6 +2521,9 @@ namespace Kds
 			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64Int64Map_.CalculateSize(_map_int64Int64Map__codec));
 			int64Int64Map_.WriteTo(ref ctx, _map_int64Int64Map__codec);
+			ctx.WriteTag(3, Kdsync.WireType.LengthDelimited);
+			ctx.WriteLength(uint32Uint32Map_.CalculateSize(_map_uint32Uint32Map__codec));
+			uint32Uint32Map_.WriteTo(ref ctx, _map_uint32Uint32Map__codec);
 			ctx.WriteTag(4, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(uint64Uint64Map_.CalculateSize(_map_uint64Uint64Map__codec));
 			uint64Uint64Map_.WriteTo(ref ctx, _map_uint64Uint64Map__codec);
@@ -2518,6 +2577,12 @@ namespace Kds
 			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
 			ctx.WriteLength(int64Int64Map_.CalculateChangeSize(_map_int64Int64Map__codec));
 			int64Int64Map_.WriteChangeTo(ref ctx, _map_int64Int64Map__codec);
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			ctx.WriteTag(3, Kdsync.WireType.LengthDelimited);
+			ctx.WriteLength(uint32Uint32Map_.CalculateChangeSize(_map_uint32Uint32Map__codec));
+			uint32Uint32Map_.WriteChangeTo(ref ctx, _map_uint32Uint32Map__codec);
 			}
 			if ((_changed & (0x01L << 4)) != 0)
 			{
@@ -2606,6 +2671,12 @@ namespace Kds
 			ctx.WriteLength(int64Int64Map_.CalculatePersistChangeSize(_map_int64Int64Map__codec));
 			int64Int64Map_.WritePersistChangeTo(ref ctx, _map_int64Int64Map__codec);
 			}
+			if ((_persistChanged & (0x01L << 3)) != 0)
+			{
+			ctx.WriteTag(3, Kdsync.WireType.LengthDelimited);
+			ctx.WriteLength(uint32Uint32Map_.CalculatePersistChangeSize(_map_uint32Uint32Map__codec));
+			uint32Uint32Map_.WritePersistChangeTo(ref ctx, _map_uint32Uint32Map__codec);
+			}
 			if ((_persistChanged & (0x01L << 4)) != 0)
 			{
 			ctx.WriteTag(4, Kdsync.WireType.LengthDelimited);
@@ -2681,6 +2752,8 @@ namespace Kds
 			size += Kdsync.WriteComputeSize.ComputeTagSize(1) + Kdsync.WriteComputeSize.ComputeLengthSize(int32Int32Map_Size) + int32Int32Map_Size;
 			int int64Int64Map_Size = int64Int64Map_.CalculateSize(_map_int64Int64Map__codec);
 			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + Kdsync.WriteComputeSize.ComputeLengthSize(int64Int64Map_Size) + int64Int64Map_Size;
+			int uint32Uint32Map_Size = uint32Uint32Map_.CalculateSize(_map_uint32Uint32Map__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + Kdsync.WriteComputeSize.ComputeLengthSize(uint32Uint32Map_Size) + uint32Uint32Map_Size;
 			int uint64Uint64Map_Size = uint64Uint64Map_.CalculateSize(_map_uint64Uint64Map__codec);
 			size += Kdsync.WriteComputeSize.ComputeTagSize(4) + Kdsync.WriteComputeSize.ComputeLengthSize(uint64Uint64Map_Size) + uint64Uint64Map_Size;
 			int boolFloatMap_Size = boolFloatMap_.CalculateSize(_map_boolFloatMap__codec);
@@ -2722,6 +2795,11 @@ namespace Kds
 			{
 			int int64Int64Map_Size = int64Int64Map_.CalculateChangeSize(_map_int64Int64Map__codec);
 			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + Kdsync.WriteComputeSize.ComputeLengthSize(int64Int64Map_Size) + int64Int64Map_Size;
+			}
+			if ((_changed & (0x01L << 3)) != 0)
+			{
+			int uint32Uint32Map_Size = uint32Uint32Map_.CalculateChangeSize(_map_uint32Uint32Map__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + Kdsync.WriteComputeSize.ComputeLengthSize(uint32Uint32Map_Size) + uint32Uint32Map_Size;
 			}
 			if ((_changed & (0x01L << 4)) != 0)
 			{
@@ -2797,6 +2875,11 @@ namespace Kds
 			{
 			int int64Int64Map_Size = int64Int64Map_.CalculatePersistChangeSize(_map_int64Int64Map__codec);
 			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + Kdsync.WriteComputeSize.ComputeLengthSize(int64Int64Map_Size) + int64Int64Map_Size;
+			}
+			if ((_persistChanged & (0x01L << 3)) != 0)
+			{
+			int uint32Uint32Map_Size = uint32Uint32Map_.CalculatePersistChangeSize(_map_uint32Uint32Map__codec);
+			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + Kdsync.WriteComputeSize.ComputeLengthSize(uint32Uint32Map_Size) + uint32Uint32Map_Size;
 			}
 			if ((_persistChanged & (0x01L << 4)) != 0)
 			{
@@ -3012,5 +3095,13 @@ namespace Kds
 			writer.WriteValue(this);
 			return writer.ToString();
 		}
+	}
+
+	internal static class message_AllMap_type
+	{
+		internal static readonly Kdsync.MessageType<AllMap> messageType = new Kdsync.MessageType<AllMap>(
+			(value, parent) => value.SetChangedParent(parent),
+			value => value.CheckChangedParent(),
+			value => value.ClearChangedParent());
 	}
 }

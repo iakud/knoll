@@ -857,10 +857,10 @@
 {{- range .Fields}}
 {{- if .Repeated}}
 			{{template "FieldName" .}} = new {{template "RepeatedType" .}}();
-			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, {{.Type}}._messageType{{end}});
+			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, message_{{.Type}}_type.messageType{{end}});
 {{- else if .Map}}
 			{{template "FieldName" .}} = new {{template "MapType" .}}();
-			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, {{.Type}}._messageType{{end}});
+			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, message_{{.Type}}_type.messageType{{end}});
 {{- else if eq .TypeKind "component"}}
 			{{template "FieldName" .}} = new {{.Type}}();
 			{{template "FieldName" .}}.SetChangedParent(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}));
@@ -970,11 +970,6 @@
 {{- define "Component"}}
 	public class {{.Name}} : Kdsync.IMessage
 	{
-		internal static readonly Kdsync.MessageType<{{.Name}}> _messageType = new Kdsync.MessageType<{{.Name}}>(
-			(value, parent) => value.SetChangedParent(parent),
-			value => value.CheckChangedParent(),
-			value => value.ClearChangedParent());
-
 		public {{.Name}}()
 		{
 			_changed = 0x01L;
@@ -982,10 +977,10 @@
 {{- range .Fields}}
 {{- if .Repeated}}
 			{{template "FieldName" .}} = new {{template "RepeatedType" .}}();
-			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, {{.Type}}._messageType{{end}});
+			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, message_{{.Type}}_type.messageType{{end}});
 {{- else if .Map}}
 			{{template "FieldName" .}} = new {{template "MapType" .}}();
-			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, {{.Type}}._messageType{{end}});
+			{{template "FieldName" .}}.Init(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}){{if eq .TypeKind "component"}}, message_{{.Type}}_type.messageType{{end}});
 {{- else if eq .TypeKind "component"}}
 			{{template "FieldName" .}} = new {{.Type}}();
 			{{template "FieldName" .}}.SetChangedParent(type => UpdateChanged(0x01L << {{.Number}}, type & {{template "ChangedType" .}}));
@@ -1101,6 +1096,14 @@
 			writer.WriteValue(this);
 			return writer.ToString();
 		}
+	}
+
+	internal static class message_{{.Name}}_type
+	{
+		internal static readonly Kdsync.MessageType<{{.Name}}> messageType = new Kdsync.MessageType<{{.Name}}>(
+			(value, parent) => value.SetChangedParent(parent),
+			value => value.CheckChangedParent(),
+			value => value.ClearChangedParent());
 	}
 {{- end}}
 {{- /* END DEFINE */ -}}

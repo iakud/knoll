@@ -15,11 +15,6 @@ namespace Kds
 
 	public class ItemData : Kdsync.IMessage
 	{
-		internal static readonly Kdsync.MessageType<ItemData> _messageType = new Kdsync.MessageType<ItemData>(
-			(value, parent) => value.SetChangedParent(parent),
-			value => value.CheckChangedParent(),
-			value => value.ClearChangedParent());
-
 		public ItemData()
 		{
 			_changed = 0x01L;
@@ -359,5 +354,13 @@ namespace Kds
 			writer.WriteValue(this);
 			return writer.ToString();
 		}
+	}
+
+	internal static class message_ItemData_type
+	{
+		internal static readonly Kdsync.MessageType<ItemData> messageType = new Kdsync.MessageType<ItemData>(
+			(value, parent) => value.SetChangedParent(parent),
+			value => value.CheckChangedParent(),
+			value => value.ClearChangedParent());
 	}
 }
