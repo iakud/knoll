@@ -15,7 +15,7 @@ func Funcs(ctx *Context) template.FuncMap {
 		"findEntity":    ctx.FindEntity,
 		"findComponent": ctx.FindComponent,
 
-		"target": ctx.Target,
+		"persist": ctx.Persist,
 
 		"findList": ctx.FindList,
 		"findMap":  ctx.FindMap,

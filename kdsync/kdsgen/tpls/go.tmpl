@@ -73,10 +73,16 @@
 {{- define "MessageType"}}message_{{.}}_type{{- end}}
 {{- /* DIRTY TYPE*/ -}}
 {{- define "DirtyType"}}
+{{- if persist}}
 {{- if and (not .NoSync) (not .NoPersist)}}kdsync.DirtyType_SyncAndPersist
 {{- else if not .NoSync}}kdsync.DirtyType_Sync
 {{- else if not .NoPersist}}kdsync.DirtyType_Persist
 {{- else}}kdsync.DirtyType_None
+{{- end}}
+{{- else}}
+{{- if not .NoSync}}kdsync.DirtyType_Sync
+{{- else}}kdsync.DirtyType_None
+{{- end}}
 {{- end}}
 {{- end}}
 
@@ -232,6 +238,7 @@ func (x *{{$MessageName}}) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *{{$MessageName}}) MarshalPersistChange(b []byte) ([]byte, error) {
+{{- if persist}}
 	if x.persistDirty&uint64(0x01) != 0 {
 		return x.Marshal(b)
 	}
@@ -262,6 +269,9 @@ func (x *{{$MessageName}}) MarshalPersistChange(b []byte) ([]byte, error) {
 	}
 {{- end}}
 	return b, err
+{{- else}}
+	return b, nil
+{{- end}}
 }
 
 func (x *{{$MessageName}}) UnmarshalChange(b []byte) error {
@@ -384,11 +394,15 @@ func (x *{{$MessageName}}) WriteJSON(e *kdsjson.Encoder) error {
 {{- define "Entity"}}
 type {{.Name}} struct {
 	id             int64
-	version        uint64
-	persistVersion uint64
 	syncVersion    uint64
+	version        uint64
 	dirty          uint64
+{{- if persist}}
+	persistVersion uint64
 	persistDirty   uint64
+{{- end}}
+{{- if len .Fields}}
+{{/* EMPTY LINE */}}
 {{- range .Fields}}
 {{- if .Repeated}}
 	xxx_hidden_{{.Name}} {{template "RepeatedType" .}}
@@ -400,13 +414,16 @@ type {{.Name}} struct {
 	xxx_hidden_{{.Name}} {{template "Type" .Type}}
 {{- end}}
 {{- end}}
+{{- end}}
 }
 
 func New{{.Name}}(id int64) *{{.Name}} {
 	x := new({{.Name}})
 	x.id = id
 	x.dirty = 1
+{{- if persist}}
 	x.persistDirty = 1
+{{- end}}
 {{- range .Fields}}
 {{- if .Repeated}}
 	x.init{{.Name}}()
@@ -423,14 +440,6 @@ func (x *{{.Name}}) Id() int64 {
 	return x.id
 }
 
-func (x *{{.Name}}) Version() uint64 {
-	return x.version
-}
-
-func (x *{{.Name}}) PersistVersion() uint64 {
-	return x.persistVersion
-}
-
 func (x *{{.Name}}) UpdateSyncVersion(version uint64) {
 	x.syncVersion = version
 }
@@ -439,14 +448,25 @@ func (x *{{.Name}}) SyncVersion() uint64 {
 	return x.syncVersion
 }
 
-func (x *{{.Name}}) Unmarshal(b []byte, version uint64, persistVersion uint64) error {
+func (x *{{.Name}}) Version() uint64 {
+	return x.version
+}
+
+{{- if persist}}
+{{/* EMPTY LINE */}}
+func (x *{{.Name}}) PersistVersion() uint64 {
+	return x.persistVersion
+}
+{{- end}}
+
+func (x *{{.Name}}) Unmarshal(b []byte, version uint64{{if persist}}, persistVersion uint64{{end}}) error {
 	if err := x.UnmarshalChange(b); err != nil {
 		return err
 	}
-	x.ClearDirty()
-	x.ClearPersistDirty()
 	x.version = version
+{{- if persist}}
 	x.persistVersion = persistVersion
+{{- end}}
 	return nil
 }
 {{- template "Message" .}}
@@ -458,6 +478,7 @@ func (x *{{.Name}}) updateDirty(n uint64, t kdsync.DirtyType) {
 			return
 		}
 		x.dirty |= n
+{{- if persist}}
 	case kdsync.DirtyType_Persist:
 		if x.persistDirty&n == n {
 			return
@@ -469,11 +490,8 @@ func (x *{{.Name}}) updateDirty(n uint64, t kdsync.DirtyType) {
 		}
 		x.dirty |= n
 		x.persistDirty |= n
+{{- end}}
 	}
-}
-
-func (x *{{.Name}}) checkDirty(n uint64) bool {
-	return x.dirty&n != 0
 }
 
 func (x *{{.Name}}) CheckDirty() bool {
@@ -506,6 +524,7 @@ func (x *{{.Name}}) ClearDirty() {
 }
 
 func (x *{{.Name}}) ClearPersistDirty() {
+{{- if persist}}
 	if x.persistDirty == 0 {
 		return
 	}
@@ -528,10 +547,15 @@ func (x *{{.Name}}) ClearPersistDirty() {
 {{- end}}
 	x.persistDirty = 0
 	x.persistVersion++
+{{- end}}
 }
 
 func (x *{{.Name}}) CheckPersistDirty() bool {
+{{- if persist}}
 	return x.persistDirty != 0
+{{- else}}
+	return false
+{{- end}}
 }
 
 func (x *{{.Name}}) String() string {
@@ -543,6 +567,13 @@ func (x *{{.Name}}) String() string {
 {{- /* COMPONENT */ -}}
 {{- define "Component"}}
 type {{.Name}} struct {
+	dirtyParent  kdsync.DirtyFunc
+	dirty        uint64
+{{- if persist}}
+	persistDirty uint64
+{{- end}}
+{{- if len .Fields}}
+{{/* EMPTY LINE */}}
 {{- range .Fields}}
 {{- if .Repeated}}
 	xxx_hidden_{{.Name}} {{template "RepeatedType" .}}
@@ -554,16 +585,15 @@ type {{.Name}} struct {
 	xxx_hidden_{{.Name}} {{template "Type" .Type}}
 {{- end}}
 {{- end}}
-
-	dirty        uint64
-	persistDirty uint64
-	dirtyParent  kdsync.DirtyFunc
+{{- end}}
 }
 
 func New{{.Name}}() *{{.Name}} {
 	x := new({{.Name}})
 	x.dirty = 1
+{{- if persist}}
 	x.persistDirty = 1
+{{- end}}
 {{- range .Fields}}
 {{- if .Repeated}}
 	x.init{{.Name}}()
@@ -585,6 +615,7 @@ func (x *{{.Name}}) updateDirty(n uint64, t kdsync.DirtyType) {
 		}
 		x.dirty |= n
 		x.dirtyParent.Invoke(kdsync.DirtyType_Sync)
+{{- if persist}}
 	case kdsync.DirtyType_Persist:
 		if x.persistDirty&n == n {
 			return
@@ -598,11 +629,8 @@ func (x *{{.Name}}) updateDirty(n uint64, t kdsync.DirtyType) {
 		x.dirty |= n
 		x.persistDirty |= n
 		x.dirtyParent.Invoke(kdsync.DirtyType_SyncAndPersist)
+{{- end}}
 	}
-}
-
-func (x *{{.Name}}) checkDirty(n uint64) bool {
-	return x.dirty&n != 0
 }
 
 func (x *{{.Name}}) ClearDirty() {
@@ -630,6 +658,7 @@ func (x *{{.Name}}) ClearDirty() {
 }
 
 func (x *{{.Name}}) ClearPersistDirty() {
+{{- if persist}}
 	if x.persistDirty == 0 {
 		return
 	}
@@ -651,6 +680,7 @@ func (x *{{.Name}}) ClearPersistDirty() {
 {{- end}}
 {{- end}}
 	x.persistDirty = 0
+{{- end}}
 }
 
 func (x *{{.Name}}) checkDirtyParent() bool {
@@ -660,7 +690,9 @@ func (x *{{.Name}}) checkDirtyParent() bool {
 func (x *{{.Name}}) setDirtyParent(dirtyParent kdsync.DirtyFunc) {
 	x.dirtyParent = dirtyParent
 	x.dirty = uint64(0x01)
+{{- if persist}}
 	x.persistDirty = uint64(0x01)
+{{- end}}
 }
 
 func (x *{{.Name}}) clearDirtyParent() {

@@ -22,8 +22,8 @@ func ParseTarget(target string) (string, error) {
 	}
 }
 
-func (ctx *Context) Target() string {
-	return ctx.target
+func (ctx *Context) Persist() bool {
+	return ctx.target == TargetServer
 }
 
 type Context struct {
