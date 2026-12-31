@@ -18,7 +18,6 @@ namespace Kds
 		public ItemData()
 		{
 			_changed = 0x01L;
-			_persistChanged = 0x01L;
 			name_ = string.Empty;
 		}
 
@@ -31,7 +30,7 @@ namespace Kds
 				if (id_ == value)
 					return;
 				id_ = value;
-				UpdateChanged(0x01L << 1, Kdsync.ChangedType.SyncAndPersist);
+				UpdateChanged(0x01L << 1, Kdsync.ChangedType.Sync);
 			}
 		}
 
@@ -44,7 +43,7 @@ namespace Kds
 				if (name_ == value)
 					return;
 				name_ = value;
-				UpdateChanged(0x01L << 2, Kdsync.ChangedType.SyncAndPersist);
+				UpdateChanged(0x01L << 2, Kdsync.ChangedType.Sync);
 			}
 		}
 
@@ -57,13 +56,11 @@ namespace Kds
 				if (count_ == value)
 					return;
 				count_ = value;
-				UpdateChanged(0x01L << 3, Kdsync.ChangedType.SyncAndPersist);
+				UpdateChanged(0x01L << 3, Kdsync.ChangedType.Sync);
 			}
 		}
 
 		private long _changed;
-
-		private long _persistChanged;
 
 		public event Action<ItemData, EventChanged>? OnChanged;
 
@@ -87,7 +84,7 @@ namespace Kds
 
 		public bool CheckPersistChanged()
 		{
-			return _persistChanged != 0;
+			return false;
 		}
 
 		public void RaiseChanged()
@@ -166,26 +163,6 @@ namespace Kds
 
 		public void WritePersistChangeTo(ref Kdsync.WriteContext ctx)
 		{
-			if ((_persistChanged & 0x01L) != 0)
-			{
-				WriteTo(ref ctx);
-				return;
-			}
-			if ((_persistChanged & (0x01L << 1)) != 0)
-			{
-			ctx.WriteTag(1, Kdsync.WireType.Varint);
-			ctx.WriteInt32(id_);
-			}
-			if ((_persistChanged & (0x01L << 2)) != 0)
-			{
-			ctx.WriteTag(2, Kdsync.WireType.LengthDelimited);
-			ctx.WriteString(name_);
-			}
-			if ((_persistChanged & (0x01L << 3)) != 0)
-			{
-			ctx.WriteTag(3, Kdsync.WireType.Varint);
-			ctx.WriteInt32(count_);
-			}
 		}
 
 		public int CalculateSize()
@@ -227,27 +204,7 @@ namespace Kds
 
 		public int CalculatePersistChangeSize()
 		{
-			if ((_persistChanged & 0x01L) != 0)
-			{
-				return CalculateSize();
-			}
-			int size = 0;
-			if ((_persistChanged & (0x01L << 1)) != 0)
-			{
-			int id_Size = Kdsync.WriteComputeSize.ComputeInt32Size(id_);
-			size += Kdsync.WriteComputeSize.ComputeTagSize(1) + id_Size;
-			}
-			if ((_persistChanged & (0x01L << 2)) != 0)
-			{
-			int name_Size = Kdsync.WriteComputeSize.ComputeStringSize(name_);
-			size += Kdsync.WriteComputeSize.ComputeTagSize(2) + name_Size;
-			}
-			if ((_persistChanged & (0x01L << 3)) != 0)
-			{
-			int count_Size = Kdsync.WriteComputeSize.ComputeInt32Size(count_);
-			size += Kdsync.WriteComputeSize.ComputeTagSize(3) + count_Size;
-			}
-			return size;
+			return 0;
 		}
 
 		public byte[] ToByteArray()
@@ -289,9 +246,6 @@ namespace Kds
 
 		public void ClearPersistChanged()
 		{
-			if (_persistChanged == 0)
-				return;
-			_persistChanged = 0;
 		}
 
 		private Kdsync.ChangedFunc? _changedParent;
@@ -312,17 +266,6 @@ namespace Kds
 						return;
 					_changed |= n;
 					break;
-				case Kdsync.ChangedType.Persist:
-					if ((_persistChanged & n) == n)
-						return;
-					_persistChanged |= n;
-					break;
-				case Kdsync.ChangedType.SyncAndPersist:
-					if ((_changed & n) == n && (_persistChanged & n) == n)
-						return;
-					_changed |= n;
-					_persistChanged |= n;
-					break;
 				default:
 					return;
 			}
@@ -338,7 +281,6 @@ namespace Kds
 		{
 			_changedParent = changedParent;
 			_changed = 0x01L;
-			_persistChanged = 0x01L;
 		}
 
 		internal void ClearChangedParent()

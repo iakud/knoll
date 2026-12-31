@@ -36,10 +36,16 @@
 {{- end}}
 
 {{- define "ChangedType"}}
+{{- if persist}}
 {{- if and (not .NoSync) (not .NoPersist)}}Kdsync.ChangedType.SyncAndPersist
 {{- else if not .NoSync}}Kdsync.ChangedType.Sync
 {{- else if not .NoPersist}}Kdsync.ChangedType.Persist
 {{- else}}Kdsync.ChangedType.None
+{{- end}}
+{{- else}}
+{{- if not .NoSync}}Kdsync.ChangedType.Sync
+{{- else}}Kdsync.ChangedType.None
+{{- end}}
 {{- end}}
 {{- end}}
 
@@ -159,8 +165,9 @@
 {{- end}}
 
 		private long _changed;
-
+{{- if persist}}
 		private long _persistChanged;
+{{- end}}
 
 		public event Action<{{$MessageName}}, EventChanged>? OnChanged;
 
@@ -184,7 +191,11 @@
 
 		public bool CheckPersistChanged()
 		{
+{{- if persist}}
 			return _persistChanged != 0;
+{{- else}}
+			return false;
+{{- end}}
 		}
 
 		public void RaiseChanged()
@@ -473,6 +484,7 @@
 
 		public void WritePersistChangeTo(ref Kdsync.WriteContext ctx)
 		{
+{{- if persist}}
 			if ((_persistChanged & 0x01L) != 0)
 			{
 				WriteTo(ref ctx);
@@ -551,6 +563,7 @@
 			ctx.WriteEmpty({{template "FieldName" .}});
 {{- end}}
 			}
+{{- end}}
 {{- end}}
 		}
 
@@ -713,6 +726,7 @@
 
 		public int CalculatePersistChangeSize()
 		{
+{{- if persist}}
 			if ((_persistChanged & 0x01L) != 0)
 			{
 				return CalculateSize();
@@ -791,6 +805,9 @@
 			}
 {{- end}}
 			return size;
+{{- else}}
+			return 0;
+{{- end}}
 		}
 
 		public byte[] ToByteArray()
@@ -832,17 +849,14 @@
 		private readonly long _id;
 		public long Id => _id;
 
-		private ulong _version;
-
-		private ulong _persistVersion;
-
 		private ulong _syncVersion;
-
-		public ulong Version => _version;
-
-		public ulong PersistVersion => _persistVersion;
-
 		public ulong SyncVersion => _syncVersion;
+		private ulong _version;
+		public ulong Version => _version;
+{{- if persist}}
+		private ulong _persistVersion;
+		public ulong PersistVersion => _persistVersion;
+{{- end}}
 
 		public void UpdateSyncVersion(ulong version)
 		{
@@ -852,7 +866,9 @@
 		public {{.Name}}(long id)
 		{
 			_changed = 0x01L;
+{{- if persist}}
 			_persistChanged = 0x01L;
+{{- end}}
 			_id = id;
 {{- range .Fields}}
 {{- if .Repeated}}
@@ -898,6 +914,7 @@
 
 		public void ClearPersistChanged()
 		{
+{{- if persist}}
 			if (_persistChanged == 0)
 				return;
 {{- range .Fields}}
@@ -916,6 +933,7 @@
 {{- end}}
 			_persistChanged = 0;
 			_persistVersion++;
+{{- end}}
 		}
 
 		public void MergeChangeFrom(byte[] buffer)
@@ -925,13 +943,13 @@
 			MergeFrom(ref ctx);
 		}
 
-		public void MergeFrom(byte[] buffer, ulong version, ulong persistVersion)
+		public void MergeFrom(byte[] buffer, ulong version{{if persist}}, ulong persistVersion{{end}})
 		{
 			MergeChangeFrom(buffer);
-			ClearChanged();
-			ClearPersistChanged();
 			_version = version;
+{{- if persist}}
 			_persistVersion = persistVersion;
+{{- end}}
 		}
 
 		private void UpdateChanged(long n, Kdsync.ChangedType type)
@@ -943,6 +961,7 @@
 						return;
 					_changed |= n;
 					break;
+{{- if persist}}
 				case Kdsync.ChangedType.Persist:
 					if ((_persistChanged & n) == n)
 						return;
@@ -954,6 +973,7 @@
 					_changed |= n;
 					_persistChanged |= n;
 					break;
+{{- end}}
 			}
 		}
 
@@ -973,7 +993,9 @@
 		public {{.Name}}()
 		{
 			_changed = 0x01L;
+{{- if persist}}
 			_persistChanged = 0x01L;
+{{- end}}
 {{- range .Fields}}
 {{- if .Repeated}}
 			{{template "FieldName" .}} = new {{template "RepeatedType" .}}();
@@ -1017,6 +1039,7 @@
 
 		public void ClearPersistChanged()
 		{
+{{- if persist}}
 			if (_persistChanged == 0)
 				return;
 {{- range .Fields}}
@@ -1034,6 +1057,7 @@
 {{- end}}
 {{- end}}
 			_persistChanged = 0;
+{{- end}}
 		}
 
 		private Kdsync.ChangedFunc? _changedParent;
@@ -1054,6 +1078,7 @@
 						return;
 					_changed |= n;
 					break;
+{{- if persist}}
 				case Kdsync.ChangedType.Persist:
 					if ((_persistChanged & n) == n)
 						return;
@@ -1065,6 +1090,7 @@
 					_changed |= n;
 					_persistChanged |= n;
 					break;
+{{- end}}
 				default:
 					return;
 			}
@@ -1080,7 +1106,9 @@
 		{
 			_changedParent = changedParent;
 			_changed = 0x01L;
+{{- if persist}}
 			_persistChanged = 0x01L;
+{{- end}}
 		}
 
 		internal void ClearChangedParent()

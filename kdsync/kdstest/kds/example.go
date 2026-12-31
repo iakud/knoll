@@ -16,6 +16,8 @@ type All struct {
 	syncVersion    uint64
 	version        uint64
 	dirty          uint64
+	persistVersion uint64
+	persistDirty   uint64
 
 	xxx_hidden_Types *AllType
 	xxx_hidden_Lists *AllList
@@ -26,6 +28,7 @@ func NewAll(id int64) *All {
 	x := new(All)
 	x.id = id
 	x.dirty = 1
+	x.persistDirty = 1
 	x.initTypes()
 	x.initLists()
 	x.initMaps()
@@ -48,11 +51,16 @@ func (x *All) Version() uint64 {
 	return x.version
 }
 
-func (x *All) Unmarshal(b []byte, version uint64) error {
+func (x *All) PersistVersion() uint64 {
+	return x.persistVersion
+}
+
+func (x *All) Unmarshal(b []byte, version uint64, persistVersion uint64) error {
 	if err := x.UnmarshalChange(b); err != nil {
 		return err
 	}
 	x.version = version
+	x.persistVersion = persistVersion
 	return nil
 }
 
@@ -64,9 +72,9 @@ func (x *All) initTypes() {
 	v := NewAllType()
 	x.xxx_hidden_Types = v
 	v.setDirtyParent(func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<1, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<1, t&kdsync.DirtyType_SyncAndPersist)
 	})
-	x.updateDirty(uint64(0x01)<<1, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<1, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *All) GetLists() *AllList {
@@ -77,9 +85,9 @@ func (x *All) initLists() {
 	v := NewAllList()
 	x.xxx_hidden_Lists = v
 	v.setDirtyParent(func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<2, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<2, t&kdsync.DirtyType_SyncAndPersist)
 	})
-	x.updateDirty(uint64(0x01)<<2, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<2, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *All) GetMaps() *AllMap {
@@ -90,9 +98,9 @@ func (x *All) initMaps() {
 	v := NewAllMap()
 	x.xxx_hidden_Maps = v
 	v.setDirtyParent(func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<3, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<3, t&kdsync.DirtyType_SyncAndPersist)
 	})
-	x.updateDirty(uint64(0x01)<<3, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<3, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *All) Marshal(b []byte) ([]byte, error) {
@@ -133,7 +141,26 @@ func (x *All) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *All) MarshalPersistChange(b []byte) ([]byte, error) {
-	return b, nil
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 1, x.xxx_hidden_Types); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 2, x.xxx_hidden_Lists); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 3, x.xxx_hidden_Maps); err != nil {
+			return b, err
+		}
+	}
+	return b, err
 }
 
 func (x *All) UnmarshalChange(b []byte) error {
@@ -186,6 +213,17 @@ func (x *All) updateDirty(n uint64, t kdsync.DirtyType) {
 			return
 		}
 		x.dirty |= n
+	case kdsync.DirtyType_Persist:
+		if x.persistDirty&n == n {
+			return
+		}
+		x.persistDirty |= n
+	case kdsync.DirtyType_SyncAndPersist:
+		if x.dirty&n == n && x.persistDirty&n == n {
+			return
+		}
+		x.dirty |= n
+		x.persistDirty |= n
 	}
 }
 
@@ -211,10 +249,24 @@ func (x *All) ClearDirty() {
 }
 
 func (x *All) ClearPersistDirty() {
+	if x.persistDirty == 0 {
+		return
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<1) != 0 {
+		x.xxx_hidden_Types.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<2) != 0 {
+		x.xxx_hidden_Lists.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<3) != 0 {
+		x.xxx_hidden_Maps.ClearPersistDirty()
+	}
+	x.persistDirty = 0
+	x.persistVersion++
 }
 
 func (x *All) CheckPersistDirty() bool {
-	return false
+	return x.persistDirty != 0
 }
 
 func (x *All) String() string {
@@ -225,11 +277,13 @@ func (x *All) String() string {
 type AllType struct {
 	dirtyParent  kdsync.DirtyFunc
 	dirty        uint64
+	persistDirty uint64
 
 	xxx_hidden_Int32Val int32
 	xxx_hidden_Int64Val int64
 	xxx_hidden_Uint32Val uint32
 	xxx_hidden_Uint64Val uint64
+	xxx_hidden_Sint32Val int32
 	xxx_hidden_Sint64Val int64
 	xxx_hidden_Fixed32Val uint32
 	xxx_hidden_Fixed64Val uint64
@@ -250,6 +304,7 @@ type AllType struct {
 func NewAllType() *AllType {
 	x := new(AllType)
 	x.dirty = 1
+	x.persistDirty = 1
 	x.initItemData()
 	return x
 }
@@ -263,7 +318,7 @@ func (x *AllType) SetInt32Val(v int32) {
 		return
 	}
 	x.xxx_hidden_Int32Val = v
-	x.updateDirty(uint64(0x01)<<1, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<1, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetInt64Val() int64 {
@@ -275,7 +330,7 @@ func (x *AllType) SetInt64Val(v int64) {
 		return
 	}
 	x.xxx_hidden_Int64Val = v
-	x.updateDirty(uint64(0x01)<<2, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<2, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetUint32Val() uint32 {
@@ -287,7 +342,7 @@ func (x *AllType) SetUint32Val(v uint32) {
 		return
 	}
 	x.xxx_hidden_Uint32Val = v
-	x.updateDirty(uint64(0x01)<<3, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<3, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetUint64Val() uint64 {
@@ -299,7 +354,19 @@ func (x *AllType) SetUint64Val(v uint64) {
 		return
 	}
 	x.xxx_hidden_Uint64Val = v
-	x.updateDirty(uint64(0x01)<<4, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<4, kdsync.DirtyType_SyncAndPersist)
+}
+
+func (x *AllType) GetSint32Val() int32 {
+	return x.xxx_hidden_Sint32Val
+}
+
+func (x *AllType) SetSint32Val(v int32) {
+	if v == x.xxx_hidden_Sint32Val {
+		return
+	}
+	x.xxx_hidden_Sint32Val = v
+	x.updateDirty(uint64(0x01)<<5, kdsync.DirtyType_Persist)
 }
 
 func (x *AllType) GetSint64Val() int64 {
@@ -311,7 +378,7 @@ func (x *AllType) SetSint64Val(v int64) {
 		return
 	}
 	x.xxx_hidden_Sint64Val = v
-	x.updateDirty(uint64(0x01)<<6, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<6, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetFixed32Val() uint32 {
@@ -323,7 +390,7 @@ func (x *AllType) SetFixed32Val(v uint32) {
 		return
 	}
 	x.xxx_hidden_Fixed32Val = v
-	x.updateDirty(uint64(0x01)<<7, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<7, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetFixed64Val() uint64 {
@@ -335,7 +402,7 @@ func (x *AllType) SetFixed64Val(v uint64) {
 		return
 	}
 	x.xxx_hidden_Fixed64Val = v
-	x.updateDirty(uint64(0x01)<<8, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<8, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetSfixed32Val() int32 {
@@ -347,7 +414,7 @@ func (x *AllType) SetSfixed32Val(v int32) {
 		return
 	}
 	x.xxx_hidden_Sfixed32Val = v
-	x.updateDirty(uint64(0x01)<<9, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<9, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetSfixed64Val() int64 {
@@ -359,7 +426,7 @@ func (x *AllType) SetSfixed64Val(v int64) {
 		return
 	}
 	x.xxx_hidden_Sfixed64Val = v
-	x.updateDirty(uint64(0x01)<<10, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<10, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetFloatVal() float32 {
@@ -371,7 +438,7 @@ func (x *AllType) SetFloatVal(v float32) {
 		return
 	}
 	x.xxx_hidden_FloatVal = v
-	x.updateDirty(uint64(0x01)<<11, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<11, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetDoubleVal() float64 {
@@ -383,7 +450,7 @@ func (x *AllType) SetDoubleVal(v float64) {
 		return
 	}
 	x.xxx_hidden_DoubleVal = v
-	x.updateDirty(uint64(0x01)<<12, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<12, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetBoolVal() bool {
@@ -395,7 +462,7 @@ func (x *AllType) SetBoolVal(v bool) {
 		return
 	}
 	x.xxx_hidden_BoolVal = v
-	x.updateDirty(uint64(0x01)<<13, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<13, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetStringVal() string {
@@ -407,7 +474,7 @@ func (x *AllType) SetStringVal(v string) {
 		return
 	}
 	x.xxx_hidden_StringVal = v
-	x.updateDirty(uint64(0x01)<<14, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<14, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetBytesVal() []byte {
@@ -419,7 +486,7 @@ func (x *AllType) SetBytesVal(v []byte) {
 		return
 	}
 	x.xxx_hidden_BytesVal = v
-	x.updateDirty(uint64(0x01)<<15, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<15, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetTimestampVal() time.Time {
@@ -431,7 +498,7 @@ func (x *AllType) SetTimestampVal(v time.Time) {
 		return
 	}
 	x.xxx_hidden_TimestampVal = v
-	x.updateDirty(uint64(0x01)<<16, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<16, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetDurationVal() time.Duration {
@@ -443,7 +510,7 @@ func (x *AllType) SetDurationVal(v time.Duration) {
 		return
 	}
 	x.xxx_hidden_DurationVal = v
-	x.updateDirty(uint64(0x01)<<17, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<17, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetEmptyVal() struct{} {
@@ -455,7 +522,7 @@ func (x *AllType) SetEmptyVal(v struct{}) {
 		return
 	}
 	x.xxx_hidden_EmptyVal = v
-	x.updateDirty(uint64(0x01)<<18, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<18, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetEnumVal() ItemType {
@@ -467,7 +534,7 @@ func (x *AllType) SetEnumVal(v ItemType) {
 		return
 	}
 	x.xxx_hidden_EnumVal = v
-	x.updateDirty(uint64(0x01)<<19, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<19, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) GetItemData() *ItemData {
@@ -478,9 +545,9 @@ func (x *AllType) initItemData() {
 	v := NewItemData()
 	x.xxx_hidden_ItemData = v
 	v.setDirtyParent(func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<20, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<20, t&kdsync.DirtyType_SyncAndPersist)
 	})
-	x.updateDirty(uint64(0x01)<<20, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<20, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *AllType) Marshal(b []byte) ([]byte, error) {
@@ -495,6 +562,9 @@ func (x *AllType) Marshal(b []byte) ([]byte, error) {
 		return b, err
 	}
 	if b, err = wire.MarshalUint64(b, 4, x.xxx_hidden_Uint64Val); err != nil {
+		return b, err
+	}
+	if b, err = wire.MarshalSint32(b, 5, x.xxx_hidden_Sint32Val); err != nil {
 		return b, err
 	}
 	if b, err = wire.MarshalSint64(b, 6, x.xxx_hidden_Sint64Val); err != nil {
@@ -567,6 +637,11 @@ func (x *AllType) MarshalChange(b []byte) ([]byte, error) {
 	}
 	if x.dirty&(uint64(0x01)<<4) != 0 {
 		if b, err = wire.MarshalUint64(b, 4, x.xxx_hidden_Uint64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.dirty&(uint64(0x01)<<5) != 0 {
+		if b, err = wire.MarshalSint32(b, 5, x.xxx_hidden_Sint32Val); err != nil {
 			return b, err
 		}
 	}
@@ -649,7 +724,111 @@ func (x *AllType) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *AllType) MarshalPersistChange(b []byte) ([]byte, error) {
-	return b, nil
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalInt32(b, 1, x.xxx_hidden_Int32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalInt64(b, 2, x.xxx_hidden_Int64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalUint32(b, 3, x.xxx_hidden_Uint32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<4) != 0 {
+		if b, err = wire.MarshalUint64(b, 4, x.xxx_hidden_Uint64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<5) != 0 {
+		if b, err = wire.MarshalSint32(b, 5, x.xxx_hidden_Sint32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<6) != 0 {
+		if b, err = wire.MarshalSint64(b, 6, x.xxx_hidden_Sint64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<7) != 0 {
+		if b, err = wire.MarshalFixed32(b, 7, x.xxx_hidden_Fixed32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<8) != 0 {
+		if b, err = wire.MarshalFixed64(b, 8, x.xxx_hidden_Fixed64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<9) != 0 {
+		if b, err = wire.MarshalSfixed32(b, 9, x.xxx_hidden_Sfixed32Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<10) != 0 {
+		if b, err = wire.MarshalSfixed64(b, 10, x.xxx_hidden_Sfixed64Val); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<11) != 0 {
+		if b, err = wire.MarshalFloat(b, 11, x.xxx_hidden_FloatVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<12) != 0 {
+		if b, err = wire.MarshalDouble(b, 12, x.xxx_hidden_DoubleVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<13) != 0 {
+		if b, err = wire.MarshalBool(b, 13, x.xxx_hidden_BoolVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<14) != 0 {
+		if b, err = wire.MarshalString(b, 14, x.xxx_hidden_StringVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<15) != 0 {
+		if b, err = wire.MarshalBytes(b, 15, x.xxx_hidden_BytesVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<16) != 0 {
+		if b, err = wire.MarshalTimestamp(b, 16, x.xxx_hidden_TimestampVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<17) != 0 {
+		if b, err = wire.MarshalDuration(b, 17, x.xxx_hidden_DurationVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<18) != 0 {
+		if b, err = wire.MarshalEmpty(b, 18, x.xxx_hidden_EmptyVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<19) != 0 {
+		if b, err = wire.MarshalEnum(b, 19, x.xxx_hidden_EnumVal); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<20) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 20, x.xxx_hidden_ItemData); err != nil {
+			return b, err
+		}
+	}
+	return b, err
 }
 
 func (x *AllType) UnmarshalChange(b []byte) error {
@@ -680,6 +859,11 @@ func (x *AllType) UnmarshalChange(b []byte) error {
 			var v uint64
 			if v, valLen, err = wire.UnmarshalUint64(b[tagLen:], wtyp); err == nil {
 				x.SetUint64Val(v)
+			}
+		case 5:
+			var v int32
+			if v, valLen, err = wire.UnmarshalSint32(b[tagLen:], wtyp); err == nil {
+				x.SetSint32Val(v)
 			}
 		case 6:
 			var v int64
@@ -780,6 +964,9 @@ func (x *AllType) WriteJSON(e *kdsjson.Encoder) error {
 	if err := e.WriteUint64("Uint64Val", x.xxx_hidden_Uint64Val); err != nil {
 		return err
 	}
+	if err := e.WriteInt32("Sint32Val", x.xxx_hidden_Sint32Val); err != nil {
+		return err
+	}
 	if err := e.WriteInt64("Sint64Val", x.xxx_hidden_Sint64Val); err != nil {
 		return err
 	}
@@ -837,6 +1024,19 @@ func (x *AllType) updateDirty(n uint64, t kdsync.DirtyType) {
 		}
 		x.dirty |= n
 		x.dirtyParent.Invoke(kdsync.DirtyType_Sync)
+	case kdsync.DirtyType_Persist:
+		if x.persistDirty&n == n {
+			return
+		}
+		x.persistDirty |= n
+		x.dirtyParent.Invoke(kdsync.DirtyType_Persist)
+	case kdsync.DirtyType_SyncAndPersist:
+		if x.dirty&n == n && x.persistDirty&n == n {
+			return
+		}
+		x.dirty |= n
+		x.persistDirty |= n
+		x.dirtyParent.Invoke(kdsync.DirtyType_SyncAndPersist)
 	}
 }
 
@@ -851,6 +1051,13 @@ func (x *AllType) ClearDirty() {
 }
 
 func (x *AllType) ClearPersistDirty() {
+	if x.persistDirty == 0 {
+		return
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<20) != 0 {
+		x.xxx_hidden_ItemData.ClearPersistDirty()
+	}
+	x.persistDirty = 0
 }
 
 func (x *AllType) checkDirtyParent() bool {
@@ -860,6 +1067,7 @@ func (x *AllType) checkDirtyParent() bool {
 func (x *AllType) setDirtyParent(dirtyParent kdsync.DirtyFunc) {
 	x.dirtyParent = dirtyParent
 	x.dirty = uint64(0x01)
+	x.persistDirty = uint64(0x01)
 }
 
 func (x *AllType) clearDirtyParent() {
@@ -878,6 +1086,7 @@ var message_AllType_type = kdsync.MessageType[AllType, *AllType]{
 type AllList struct {
 	dirtyParent  kdsync.DirtyFunc
 	dirty        uint64
+	persistDirty uint64
 
 	xxx_hidden_Int32List kdsync.RepeatedField[int32]
 	xxx_hidden_Uint32List kdsync.RepeatedField[uint32]
@@ -897,6 +1106,7 @@ type AllList struct {
 func NewAllList() *AllList {
 	x := new(AllList)
 	x.dirty = 1
+	x.persistDirty = 1
 	x.initInt32List()
 	x.initUint32List()
 	x.initInt64List()
@@ -919,7 +1129,7 @@ func (x *AllList) GetInt32List() kdsync.Repeated[int32] {
 
 func (x *AllList) initInt32List() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<1, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<1, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Int32List.Init(dirtyFunc, &kdsync.Int32ValueCodec{})
 }
@@ -930,7 +1140,7 @@ func (x *AllList) GetUint32List() kdsync.Repeated[uint32] {
 
 func (x *AllList) initUint32List() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<2, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<2, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Uint32List.Init(dirtyFunc, &kdsync.Uint32ValueCodec{})
 }
@@ -941,7 +1151,7 @@ func (x *AllList) GetInt64List() kdsync.Repeated[int64] {
 
 func (x *AllList) initInt64List() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<3, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<3, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Int64List.Init(dirtyFunc, &kdsync.Int64ValueCodec{})
 }
@@ -952,7 +1162,7 @@ func (x *AllList) GetUint64List() kdsync.Repeated[uint64] {
 
 func (x *AllList) initUint64List() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<4, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<4, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Uint64List.Init(dirtyFunc, &kdsync.Uint64ValueCodec{})
 }
@@ -974,7 +1184,7 @@ func (x *AllList) GetDoubleList() kdsync.Repeated[float64] {
 
 func (x *AllList) initDoubleList() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<6, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<6, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_DoubleList.Init(dirtyFunc, &kdsync.Float64ValueCodec{})
 }
@@ -985,7 +1195,7 @@ func (x *AllList) GetBoolList() kdsync.Repeated[bool] {
 
 func (x *AllList) initBoolList() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<7, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<7, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_BoolList.Init(dirtyFunc, &kdsync.BoolValueCodec{})
 }
@@ -996,7 +1206,7 @@ func (x *AllList) GetStringList() kdsync.Repeated[string] {
 
 func (x *AllList) initStringList() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<8, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<8, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_StringList.Init(dirtyFunc, &kdsync.StringValueCodec{})
 }
@@ -1007,7 +1217,7 @@ func (x *AllList) GetTimestampList() kdsync.Repeated[time.Time] {
 
 func (x *AllList) initTimestampList() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<9, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<9, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_TimestampList.Init(dirtyFunc, &kdsync.TimestampValueCodec{})
 }
@@ -1018,7 +1228,7 @@ func (x *AllList) GetDurationList() kdsync.Repeated[time.Duration] {
 
 func (x *AllList) initDurationList() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<10, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<10, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_DurationList.Init(dirtyFunc, &kdsync.DurationValueCodec{})
 }
@@ -1029,7 +1239,7 @@ func (x *AllList) GetEmptyList() kdsync.Repeated[struct{}] {
 
 func (x *AllList) initEmptyList() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<11, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<11, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_EmptyList.Init(dirtyFunc, &kdsync.EmptyValueCodec{})
 }
@@ -1040,7 +1250,7 @@ func (x *AllList) GetEnumList() kdsync.Repeated[ItemType] {
 
 func (x *AllList) initEnumList() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<12, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<12, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_EnumList.Init(dirtyFunc)
 }
@@ -1051,7 +1261,7 @@ func (x *AllList) GetItemList() kdsync.Repeated[*ItemData] {
 
 func (x *AllList) initItemList() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<13, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<13, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_ItemList.Init(dirtyFunc, &message_ItemData_type)
 }
@@ -1174,7 +1384,76 @@ func (x *AllList) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *AllList) MarshalPersistChange(b []byte) ([]byte, error) {
-	return b, nil
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 1, &x.xxx_hidden_Int32List); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 2, &x.xxx_hidden_Uint32List); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 3, &x.xxx_hidden_Int64List); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<4) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 4, &x.xxx_hidden_Uint64List); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<5) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 5, &x.xxx_hidden_FloatList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<6) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 6, &x.xxx_hidden_DoubleList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<7) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 7, &x.xxx_hidden_BoolList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<8) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 8, &x.xxx_hidden_StringList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<9) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 9, &x.xxx_hidden_TimestampList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<10) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 10, &x.xxx_hidden_DurationList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<11) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 11, &x.xxx_hidden_EmptyList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<12) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 12, &x.xxx_hidden_EnumList); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<13) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 13, &x.xxx_hidden_ItemList); err != nil {
+			return b, err
+		}
+	}
+	return b, err
 }
 
 func (x *AllList) UnmarshalChange(b []byte) error {
@@ -1278,6 +1557,19 @@ func (x *AllList) updateDirty(n uint64, t kdsync.DirtyType) {
 		}
 		x.dirty |= n
 		x.dirtyParent.Invoke(kdsync.DirtyType_Sync)
+	case kdsync.DirtyType_Persist:
+		if x.persistDirty&n == n {
+			return
+		}
+		x.persistDirty |= n
+		x.dirtyParent.Invoke(kdsync.DirtyType_Persist)
+	case kdsync.DirtyType_SyncAndPersist:
+		if x.dirty&n == n && x.persistDirty&n == n {
+			return
+		}
+		x.dirty |= n
+		x.persistDirty |= n
+		x.dirtyParent.Invoke(kdsync.DirtyType_SyncAndPersist)
 	}
 }
 
@@ -1328,6 +1620,46 @@ func (x *AllList) ClearDirty() {
 }
 
 func (x *AllList) ClearPersistDirty() {
+	if x.persistDirty == 0 {
+		return
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<1) != 0 {
+		x.xxx_hidden_Int32List.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<2) != 0 {
+		x.xxx_hidden_Uint32List.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<3) != 0 {
+		x.xxx_hidden_Int64List.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<4) != 0 {
+		x.xxx_hidden_Uint64List.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<6) != 0 {
+		x.xxx_hidden_DoubleList.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<7) != 0 {
+		x.xxx_hidden_BoolList.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<8) != 0 {
+		x.xxx_hidden_StringList.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<9) != 0 {
+		x.xxx_hidden_TimestampList.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<10) != 0 {
+		x.xxx_hidden_DurationList.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<11) != 0 {
+		x.xxx_hidden_EmptyList.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<12) != 0 {
+		x.xxx_hidden_EnumList.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<13) != 0 {
+		x.xxx_hidden_ItemList.ClearPersistDirty()
+	}
+	x.persistDirty = 0
 }
 
 func (x *AllList) checkDirtyParent() bool {
@@ -1337,6 +1669,7 @@ func (x *AllList) checkDirtyParent() bool {
 func (x *AllList) setDirtyParent(dirtyParent kdsync.DirtyFunc) {
 	x.dirtyParent = dirtyParent
 	x.dirty = uint64(0x01)
+	x.persistDirty = uint64(0x01)
 }
 
 func (x *AllList) clearDirtyParent() {
@@ -1355,9 +1688,11 @@ var message_AllList_type = kdsync.MessageType[AllList, *AllList]{
 type AllMap struct {
 	dirtyParent  kdsync.DirtyFunc
 	dirty        uint64
+	persistDirty uint64
 
 	xxx_hidden_Int32Int32Map kdsync.MapField[int32, int32]
 	xxx_hidden_Int64Int64Map kdsync.MapField[int64, int64]
+	xxx_hidden_Uint32Uint32Map kdsync.MapField[uint32, uint32]
 	xxx_hidden_Uint64Uint64Map kdsync.MapField[uint64, uint64]
 	xxx_hidden_BoolFloatMap kdsync.MapField[bool, float32]
 	xxx_hidden_StringDoubleMap kdsync.MapField[string, float64]
@@ -1374,8 +1709,10 @@ type AllMap struct {
 func NewAllMap() *AllMap {
 	x := new(AllMap)
 	x.dirty = 1
+	x.persistDirty = 1
 	x.initInt32Int32Map()
 	x.initInt64Int64Map()
+	x.initUint32Uint32Map()
 	x.initUint64Uint64Map()
 	x.initBoolFloatMap()
 	x.initStringDoubleMap()
@@ -1396,7 +1733,7 @@ func (x *AllMap) GetInt32Int32Map() kdsync.Map[int32, int32] {
 
 func (x *AllMap) initInt32Int32Map() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<1, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<1, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Int32Int32Map.Init(dirtyFunc, &kdsync.Int32KeyCodec{}, &kdsync.Int32ValueCodec{})
 }
@@ -1407,9 +1744,20 @@ func (x *AllMap) GetInt64Int64Map() kdsync.Map[int64, int64] {
 
 func (x *AllMap) initInt64Int64Map() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<2, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<2, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Int64Int64Map.Init(dirtyFunc, &kdsync.Int64KeyCodec{}, &kdsync.Int64ValueCodec{})
+}
+
+func (x *AllMap) GetUint32Uint32Map() kdsync.Map[uint32, uint32] {
+	return &x.xxx_hidden_Uint32Uint32Map
+}
+
+func (x *AllMap) initUint32Uint32Map() {
+	dirtyFunc := func(t kdsync.DirtyType) {
+		x.updateDirty(uint64(0x01)<<3, t&kdsync.DirtyType_None)
+	}
+	x.xxx_hidden_Uint32Uint32Map.Init(dirtyFunc, &kdsync.Uint32KeyCodec{}, &kdsync.Uint32ValueCodec{})
 }
 
 func (x *AllMap) GetUint64Uint64Map() kdsync.Map[uint64, uint64] {
@@ -1418,7 +1766,7 @@ func (x *AllMap) GetUint64Uint64Map() kdsync.Map[uint64, uint64] {
 
 func (x *AllMap) initUint64Uint64Map() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<4, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<4, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Uint64Uint64Map.Init(dirtyFunc, &kdsync.Uint64KeyCodec{}, &kdsync.Uint64ValueCodec{})
 }
@@ -1429,7 +1777,7 @@ func (x *AllMap) GetBoolFloatMap() kdsync.Map[bool, float32] {
 
 func (x *AllMap) initBoolFloatMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<5, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<5, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_BoolFloatMap.Init(dirtyFunc, &kdsync.BoolKeyCodec{}, &kdsync.Float32ValueCodec{})
 }
@@ -1440,7 +1788,7 @@ func (x *AllMap) GetStringDoubleMap() kdsync.Map[string, float64] {
 
 func (x *AllMap) initStringDoubleMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<6, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<6, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_StringDoubleMap.Init(dirtyFunc, &kdsync.StringKeyCodec{}, &kdsync.Float64ValueCodec{})
 }
@@ -1451,7 +1799,7 @@ func (x *AllMap) GetInt32BoolMap() kdsync.Map[int32, bool] {
 
 func (x *AllMap) initInt32BoolMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<7, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<7, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Int32BoolMap.Init(dirtyFunc, &kdsync.Int32KeyCodec{}, &kdsync.BoolValueCodec{})
 }
@@ -1462,7 +1810,7 @@ func (x *AllMap) GetInt64StringMap() kdsync.Map[int64, string] {
 
 func (x *AllMap) initInt64StringMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<8, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<8, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Int64StringMap.Init(dirtyFunc, &kdsync.Int64KeyCodec{}, &kdsync.StringValueCodec{})
 }
@@ -1473,7 +1821,7 @@ func (x *AllMap) GetUint32BytesMap() kdsync.Map[uint32, []byte] {
 
 func (x *AllMap) initUint32BytesMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<9, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<9, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Uint32BytesMap.Init(dirtyFunc, &kdsync.Uint32KeyCodec{}, &kdsync.BytesValueCodec{})
 }
@@ -1484,7 +1832,7 @@ func (x *AllMap) GetUint64TimestampMap() kdsync.Map[uint64, time.Time] {
 
 func (x *AllMap) initUint64TimestampMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<10, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<10, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Uint64TimestampMap.Init(dirtyFunc, &kdsync.Uint64KeyCodec{}, &kdsync.TimestampValueCodec{})
 }
@@ -1495,7 +1843,7 @@ func (x *AllMap) GetBoolDurationMap() kdsync.Map[bool, time.Duration] {
 
 func (x *AllMap) initBoolDurationMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<11, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<11, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_BoolDurationMap.Init(dirtyFunc, &kdsync.BoolKeyCodec{}, &kdsync.DurationValueCodec{})
 }
@@ -1506,7 +1854,7 @@ func (x *AllMap) GetStringEmptyMap() kdsync.Map[string, struct{}] {
 
 func (x *AllMap) initStringEmptyMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<12, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<12, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_StringEmptyMap.Init(dirtyFunc, &kdsync.StringKeyCodec{}, &kdsync.EmptyValueCodec{})
 }
@@ -1517,7 +1865,7 @@ func (x *AllMap) GetInt32ItemTypeMap() kdsync.Map[int32, ItemType] {
 
 func (x *AllMap) initInt32ItemTypeMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<13, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<13, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Int32ItemTypeMap.Init(dirtyFunc, &kdsync.Int32KeyCodec{})
 }
@@ -1528,7 +1876,7 @@ func (x *AllMap) GetInt64ItemDataMap() kdsync.Map[int64, *ItemData] {
 
 func (x *AllMap) initInt64ItemDataMap() {
 	dirtyFunc := func(t kdsync.DirtyType) {
-		x.updateDirty(uint64(0x01)<<14, t&kdsync.DirtyType_Sync)
+		x.updateDirty(uint64(0x01)<<14, t&kdsync.DirtyType_SyncAndPersist)
 	}
 	x.xxx_hidden_Int64ItemDataMap.Init(dirtyFunc, &kdsync.Int64KeyCodec{}, &message_ItemData_type)
 }
@@ -1539,6 +1887,9 @@ func (x *AllMap) Marshal(b []byte) ([]byte, error) {
 		return b, err
 	}
 	if b, err = wire.MarshalMessage(b, 2, &x.xxx_hidden_Int64Int64Map); err != nil {
+		return b, err
+	}
+	if b, err = wire.MarshalMessage(b, 3, &x.xxx_hidden_Uint32Uint32Map); err != nil {
 		return b, err
 	}
 	if b, err = wire.MarshalMessage(b, 4, &x.xxx_hidden_Uint64Uint64Map); err != nil {
@@ -1589,6 +1940,11 @@ func (x *AllMap) MarshalChange(b []byte) ([]byte, error) {
 	}
 	if x.dirty&(uint64(0x01)<<2) != 0 {
 		if b, err = wire.MarshalMessageChange(b, 2, &x.xxx_hidden_Int64Int64Map); err != nil {
+			return b, err
+		}
+	}
+	if x.dirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalMessageChange(b, 3, &x.xxx_hidden_Uint32Uint32Map); err != nil {
 			return b, err
 		}
 	}
@@ -1651,7 +2007,81 @@ func (x *AllMap) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *AllMap) MarshalPersistChange(b []byte) ([]byte, error) {
-	return b, nil
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 1, &x.xxx_hidden_Int32Int32Map); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 2, &x.xxx_hidden_Int64Int64Map); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 3, &x.xxx_hidden_Uint32Uint32Map); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<4) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 4, &x.xxx_hidden_Uint64Uint64Map); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<5) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 5, &x.xxx_hidden_BoolFloatMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<6) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 6, &x.xxx_hidden_StringDoubleMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<7) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 7, &x.xxx_hidden_Int32BoolMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<8) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 8, &x.xxx_hidden_Int64StringMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<9) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 9, &x.xxx_hidden_Uint32BytesMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<10) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 10, &x.xxx_hidden_Uint64TimestampMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<11) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 11, &x.xxx_hidden_BoolDurationMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<12) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 12, &x.xxx_hidden_StringEmptyMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<13) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 13, &x.xxx_hidden_Int32ItemTypeMap); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<14) != 0 {
+		if b, err = wire.MarshalMessagePersistChange(b, 14, &x.xxx_hidden_Int64ItemDataMap); err != nil {
+			return b, err
+		}
+	}
+	return b, err
 }
 
 func (x *AllMap) UnmarshalChange(b []byte) error {
@@ -1667,6 +2097,8 @@ func (x *AllMap) UnmarshalChange(b []byte) error {
 			valLen, err = wire.UnmarshalMessage(b[tagLen:], wtyp, &x.xxx_hidden_Int32Int32Map)
 		case 2:
 			valLen, err = wire.UnmarshalMessage(b[tagLen:], wtyp, &x.xxx_hidden_Int64Int64Map)
+		case 3:
+			valLen, err = wire.UnmarshalMessage(b[tagLen:], wtyp, &x.xxx_hidden_Uint32Uint32Map)
 		case 4:
 			valLen, err = wire.UnmarshalMessage(b[tagLen:], wtyp, &x.xxx_hidden_Uint64Uint64Map)
 		case 5:
@@ -1708,6 +2140,9 @@ func (x *AllMap) WriteJSON(e *kdsjson.Encoder) error {
 		return err
 	}
 	if err := e.Write("Int64Int64Map", &x.xxx_hidden_Int64Int64Map); err != nil {
+		return err
+	}
+	if err := e.Write("Uint32Uint32Map", &x.xxx_hidden_Uint32Uint32Map); err != nil {
 		return err
 	}
 	if err := e.Write("Uint64Uint64Map", &x.xxx_hidden_Uint64Uint64Map); err != nil {
@@ -1755,6 +2190,19 @@ func (x *AllMap) updateDirty(n uint64, t kdsync.DirtyType) {
 		}
 		x.dirty |= n
 		x.dirtyParent.Invoke(kdsync.DirtyType_Sync)
+	case kdsync.DirtyType_Persist:
+		if x.persistDirty&n == n {
+			return
+		}
+		x.persistDirty |= n
+		x.dirtyParent.Invoke(kdsync.DirtyType_Persist)
+	case kdsync.DirtyType_SyncAndPersist:
+		if x.dirty&n == n && x.persistDirty&n == n {
+			return
+		}
+		x.dirty |= n
+		x.persistDirty |= n
+		x.dirtyParent.Invoke(kdsync.DirtyType_SyncAndPersist)
 	}
 }
 
@@ -1805,6 +2253,49 @@ func (x *AllMap) ClearDirty() {
 }
 
 func (x *AllMap) ClearPersistDirty() {
+	if x.persistDirty == 0 {
+		return
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<1) != 0 {
+		x.xxx_hidden_Int32Int32Map.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<2) != 0 {
+		x.xxx_hidden_Int64Int64Map.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<4) != 0 {
+		x.xxx_hidden_Uint64Uint64Map.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<5) != 0 {
+		x.xxx_hidden_BoolFloatMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<6) != 0 {
+		x.xxx_hidden_StringDoubleMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<7) != 0 {
+		x.xxx_hidden_Int32BoolMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<8) != 0 {
+		x.xxx_hidden_Int64StringMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<9) != 0 {
+		x.xxx_hidden_Uint32BytesMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<10) != 0 {
+		x.xxx_hidden_Uint64TimestampMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<11) != 0 {
+		x.xxx_hidden_BoolDurationMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<12) != 0 {
+		x.xxx_hidden_StringEmptyMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<13) != 0 {
+		x.xxx_hidden_Int32ItemTypeMap.ClearPersistDirty()
+	}
+	if x.persistDirty&uint64(0x01) != 0 || x.persistDirty&(uint64(0x01)<<14) != 0 {
+		x.xxx_hidden_Int64ItemDataMap.ClearPersistDirty()
+	}
+	x.persistDirty = 0
 }
 
 func (x *AllMap) checkDirtyParent() bool {
@@ -1814,6 +2305,7 @@ func (x *AllMap) checkDirtyParent() bool {
 func (x *AllMap) setDirtyParent(dirtyParent kdsync.DirtyFunc) {
 	x.dirtyParent = dirtyParent
 	x.dirty = uint64(0x01)
+	x.persistDirty = uint64(0x01)
 }
 
 func (x *AllMap) clearDirtyParent() {

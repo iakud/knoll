@@ -21,6 +21,7 @@ const (
 type ItemData struct {
 	dirtyParent  kdsync.DirtyFunc
 	dirty        uint64
+	persistDirty uint64
 
 	xxx_hidden_Id int32
 	xxx_hidden_Name string
@@ -30,6 +31,7 @@ type ItemData struct {
 func NewItemData() *ItemData {
 	x := new(ItemData)
 	x.dirty = 1
+	x.persistDirty = 1
 	return x
 }
 
@@ -42,7 +44,7 @@ func (x *ItemData) SetId(v int32) {
 		return
 	}
 	x.xxx_hidden_Id = v
-	x.updateDirty(uint64(0x01)<<1, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<1, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *ItemData) GetName() string {
@@ -54,7 +56,7 @@ func (x *ItemData) SetName(v string) {
 		return
 	}
 	x.xxx_hidden_Name = v
-	x.updateDirty(uint64(0x01)<<2, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<2, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *ItemData) GetCount() int32 {
@@ -66,7 +68,7 @@ func (x *ItemData) SetCount(v int32) {
 		return
 	}
 	x.xxx_hidden_Count = v
-	x.updateDirty(uint64(0x01)<<3, kdsync.DirtyType_Sync)
+	x.updateDirty(uint64(0x01)<<3, kdsync.DirtyType_SyncAndPersist)
 }
 
 func (x *ItemData) Marshal(b []byte) ([]byte, error) {
@@ -107,7 +109,26 @@ func (x *ItemData) MarshalChange(b []byte) ([]byte, error) {
 }
 
 func (x *ItemData) MarshalPersistChange(b []byte) ([]byte, error) {
-	return b, nil
+	if x.persistDirty&uint64(0x01) != 0 {
+		return x.Marshal(b)
+	}
+	var err error
+	if x.persistDirty&(uint64(0x01)<<1) != 0 {
+		if b, err = wire.MarshalInt32(b, 1, x.xxx_hidden_Id); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<2) != 0 {
+		if b, err = wire.MarshalString(b, 2, x.xxx_hidden_Name); err != nil {
+			return b, err
+		}
+	}
+	if x.persistDirty&(uint64(0x01)<<3) != 0 {
+		if b, err = wire.MarshalInt32(b, 3, x.xxx_hidden_Count); err != nil {
+			return b, err
+		}
+	}
+	return b, err
 }
 
 func (x *ItemData) UnmarshalChange(b []byte) error {
@@ -170,6 +191,19 @@ func (x *ItemData) updateDirty(n uint64, t kdsync.DirtyType) {
 		}
 		x.dirty |= n
 		x.dirtyParent.Invoke(kdsync.DirtyType_Sync)
+	case kdsync.DirtyType_Persist:
+		if x.persistDirty&n == n {
+			return
+		}
+		x.persistDirty |= n
+		x.dirtyParent.Invoke(kdsync.DirtyType_Persist)
+	case kdsync.DirtyType_SyncAndPersist:
+		if x.dirty&n == n && x.persistDirty&n == n {
+			return
+		}
+		x.dirty |= n
+		x.persistDirty |= n
+		x.dirtyParent.Invoke(kdsync.DirtyType_SyncAndPersist)
 	}
 }
 
@@ -181,6 +215,10 @@ func (x *ItemData) ClearDirty() {
 }
 
 func (x *ItemData) ClearPersistDirty() {
+	if x.persistDirty == 0 {
+		return
+	}
+	x.persistDirty = 0
 }
 
 func (x *ItemData) checkDirtyParent() bool {
@@ -190,6 +228,7 @@ func (x *ItemData) checkDirtyParent() bool {
 func (x *ItemData) setDirtyParent(dirtyParent kdsync.DirtyFunc) {
 	x.dirtyParent = dirtyParent
 	x.dirty = uint64(0x01)
+	x.persistDirty = uint64(0x01)
 }
 
 func (x *ItemData) clearDirtyParent() {
