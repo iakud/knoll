@@ -22,6 +22,10 @@ func ParseTarget(target string) (string, error) {
 	}
 }
 
+func (ctx *Context) Target() string {
+	return ctx.target
+}
+
 type Context struct {
 	ignoreFieldNoSync bool
 	target            string
